@@ -30,7 +30,15 @@ class IBaseInterface
 {
 public:
 
-	virtual			~IBaseInterface() {}
+	#if defined(__GNUC__) && defined(_WIN32)
+    // Reserve the single MSVC deleting-destructor slot. A GCC virtual
+    // destructor would use two slots and shift all engine method calls.
+    virtual void MSVCDestructorSlot() = 0;
+protected:
+    ~IBaseInterface() = default;
+#else
+    virtual ~IBaseInterface() {}
+#endif
 };
 
 #define CREATEINTERFACE_PROCNAME	"CreateInterface"

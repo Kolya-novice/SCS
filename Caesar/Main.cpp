@@ -99,7 +99,7 @@ DWORD WINAPI Hook(LPVOID lpThreadParameter)
 
         if (PanelHook.HookTable((DWORD)g_pIPanel))
         {
-            PanelHook.HookIndex(41, PaintTraversePanel);
+            PanelHook.HookIndex(41, reinterpret_cast<void*>(PaintTraversePanel));
         }
 
         g_NoFlash.pScreenFade = *(screenfade_t**)((DWORD)g_Engine.pfnSetScreenFade + 0x17);

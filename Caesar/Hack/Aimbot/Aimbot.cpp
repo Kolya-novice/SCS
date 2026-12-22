@@ -4,6 +4,34 @@
 extern Config config;
 CAimBot g_AimBot;
 
+// UltimateAntiCheat flags players whose server-side angles change on every
+// single frame (CheckShake: +1 on every change, -10 on an unchanged frame).
+// Only send a new angle when it actually differs, and throttle it, so the
+// frames in between stay identical and the detection counter decays.
+static bool ShouldWriteAimAngles(const QAngle& aim, const usercmd_s* cmd)
+{
+	if (!config.uac_safe_angles)
+		return true;
+
+	float dPitch = fabsf(aim.x - cmd->viewangles[0]);
+	float dYaw = fabsf(aim.y - cmd->viewangles[1]);
+
+	if (dYaw > 180.0f)
+		dYaw = 360.0f - dYaw;
+
+	if (dPitch <= 0.05f && dYaw <= 0.05f)
+		return false;
+
+	static DWORD dwLastWrite = 0;
+	const DWORD now = GetTickCount();
+
+	if (now - dwLastWrite < 15)
+		return false;
+
+	dwLastWrite = now;
+	return true;
+}
+
 void SmoothAimAngles(QAngle MyViewAngles, QAngle AimAngles, QAngle &OutAngles, float Smoothing, bool bSpiral, float SpiralX, float SpiralY)
 {
 	if (Smoothing < 1)
@@ -16,12 +44,12 @@ void SmoothAimAngles(QAngle MyViewAngles, QAngle AimAngles, QAngle &OutAngles, f
 
 	OutAngles.Normalize();
 
-	Vector vecViewAngleDelta = OutAngles;
+	Vector vecViewAngleDelta(OutAngles);
 
 	if (bSpiral && SpiralX != 0 && SpiralY != 0)
 		vecViewAngleDelta += Vector(vecViewAngleDelta.y / SpiralX, vecViewAngleDelta.x / SpiralY, 0.0f);
 
-	if (!isnan(Smoothing))
+	if (!std::isnan(Smoothing))
 		vecViewAngleDelta /= Smoothing;
 
 	OutAngles = MyViewAngles + vecViewAngleDelta;
@@ -31,15 +59,8 @@ void SmoothAimAngles(QAngle MyViewAngles, QAngle AimAngles, QAngle &OutAngles, f
 
 void CAimBot::Run(struct usercmd_s *cmd)
 {
-	if (config.aimbot.enabled)
-	{
-		RageAimbot(cmd);
-	}
-	else
-	{
-		LegitAimbot(cmd);
-		Trigger(cmd);
-	}
+	LegitAimbot(cmd);
+	Trigger(cmd);
 }
 
 void CAimBot::Trigger(struct usercmd_s *cmd)
@@ -84,7 +105,6 @@ void CAimBot::Trigger(struct usercmd_s *cmd)
 		Hitboxes.push_back(8);
 		Hitboxes.push_back(9);
 		Hitboxes.push_back(10);
-		Hitboxes.push_back(11);
 		Hitboxes.push_back(12);
 		Hitboxes.push_back(17);
 	}
@@ -94,38 +114,40 @@ void CAimBot::Trigger(struct usercmd_s *cmd)
 		Hitboxes.push_back(0);
 	}
 
-	float flAccuracy = config.legit[m_iWeaponID].trigger_accuracy;
+	if (Hitboxes.empty())
+		return;
 
-	Vector vecSpreadDir, vecForward, vecRight, vecUp, vecRandom;
+	float flAccuracy = config.legit[m_iWeaponID].trigger_accuracy;
 
 	QAngle QAngles;
 
 	g_Engine.GetViewAngles(QAngles);
 
-	if (flAccuracy > 0)//Recoil
-	{
-		QAngles[0] += g_Local.vPunchangle[0];
-		QAngles[1] += g_Local.vPunchangle[1];
-		QAngles[2] = NULL;
-	}
+	// The bullets are fired along the view angles plus the punch angle, which
+	// the game adds twice (same factor the aimbot and no-recoil use).  Without
+	// this the trigger ray drifts off the target during a spray.
+	QAngles[0] += g_Local.vPunchangle[0] * 2.0f;
+	QAngles[1] += g_Local.vPunchangle[1] * 2.0f;
+	QAngles[2] = 0.0f;
 
 	QAngles.Normalize();
 
+	Vector vecForward, vecRight, vecUp, vecRandom;
+
 	QAngles.AngleVectors(&vecForward, &vecRight, &vecUp);
+
+	Vector vecAimDir = vecForward;
 
 	if (flAccuracy > 1)//Recoil / Spread
 	{
 		g_NoSpread.GetSpreadXY(g_Local.weapon.random_seed, 1, vecRandom);
 
-		vecSpreadDir = vecForward + (vecRight * vecRandom[0]) + (vecUp * vecRandom[1]);
-
-		vecSpreadDir.Normalize();
+		vecAimDir = vecForward + (vecRight * vecRandom[0]) + (vecUp * vecRandom[1]);
 	}
-	else {//Empty or Recoil
-		vecSpreadDir = vecForward;
 
-		vecSpreadDir.Normalize();
-	}
+	vecAimDir.Normalize();
+
+	int iTarget = 0;
 
 	for (int id = 1; id <= g_Engine.GetMaxClients(); ++id)
 	{
@@ -133,9 +155,6 @@ void CAimBot::Trigger(struct usercmd_s *cmd)
 			continue;
 
 		if (!g_Player[id].bAlive)
-			continue;
-
-		if (!g_Player[id].bVisible)
 			continue;
 
 		if (g_Player[id].bFriend)
@@ -146,13 +165,77 @@ void CAimBot::Trigger(struct usercmd_s *cmd)
 
 		for (auto &&hitbox : Hitboxes)
 		{
-			if (g_Utils.IsBoxIntersectingRay(g_PlayerExtraInfoList[id].vHitboxMin[hitbox], g_PlayerExtraInfoList[id].vHitboxMax[hitbox], g_Local.vEye, vecSpreadDir))
+			if (!g_Utils.IsBoxIntersectingRay(g_PlayerExtraInfoList[id].vHitboxMin[hitbox], g_PlayerExtraInfoList[id].vHitboxMax[hitbox], g_Local.vEye, vecAimDir))
+				continue;
+
+			// The rays only test the boxes, so a wall or another player between
+			// the eye and the hitbox has to be ruled out separately - otherwise
+			// the trigger fires at targets that cannot be hit.  If the hitbox was
+			// already confirmed visible by the per-frame visibility pass the extra
+			// trace is skipped.
+			const bool bKnownVisible = g_PlayerExtraInfoList[id].bHitboxVisible[hitbox];
+
+			if (!config.legit[m_iWeaponID].trigger_penetration && !bKnownVisible)
 			{
-				cmd->buttons |= IN_ATTACK;
-				break;
+				const float flDistance = (g_Player[id].vOrigin - g_Local.vEye).Length() + 72.0f;
+				// Start ahead of the eye: a trace starting inside the own player
+				// hull reports startsolid at fraction 0 and would block everything.
+				Vector vecStart = g_Local.vEye + vecAimDir * 8.0f;
+				Vector vecEnd = g_Local.vEye + vecAimDir * flDistance;
+
+				pmtrace_t tr;
+
+				g_Engine.pEventAPI->EV_SetTraceHull(2);
+				g_Engine.pEventAPI->EV_PlayerTrace(vecStart, vecEnd, PM_GLASS_IGNORE, g_Local.iIndex, &tr);
+
+				const int iHit = g_Engine.pEventAPI->EV_IndexFromTrace(&tr);
+
+				m_flTriggerTraceFraction = tr.fraction;
+
+				if (!tr.startsolid && tr.fraction < 1.0f && iHit != id)
+					continue;
 			}
+			else {
+				m_flTriggerTraceFraction = 1.0f;
+			}
+
+			iTarget = id;
+			break;
 		}
+
+		if (iTarget > 0)
+			break;
 	}
+
+	if (iTarget <= 0)
+	{
+		m_iTriggerTarget = 0;
+		m_dwTriggerStart = 0;
+		return;
+	}
+
+	// Reaction time: the trigger only fires after the crosshair stayed on the
+	// target long enough, so a quick flick over a hitbox does not shoot.
+	if (config.trigger_delay > 0)
+	{
+		if (m_iTriggerTarget != iTarget || m_dwTriggerStart == 0)
+		{
+			m_iTriggerTarget = iTarget;
+			m_dwTriggerStart = GetTickCount();
+			return;
+		}
+
+		if (GetTickCount() - m_dwTriggerStart < static_cast<DWORD>(config.trigger_delay))
+			return;
+	}
+	else
+	{
+		m_iTriggerTarget = iTarget;
+	}
+
+	m_dwTriggerStart = GetTickCount();
+
+	cmd->buttons |= IN_ATTACK;
 }
 
 void CAimBot::LegitAimbot(struct usercmd_s *cmd)
@@ -237,7 +320,7 @@ void CAimBot::LegitAimbot(struct usercmd_s *cmd)
 
 	Vector vecFOV = {};
 	{
-		QAngle QAngles = cmd->viewangles + g_Local.vPunchangle * 2;
+		QAngle QAngles(cmd->viewangles + g_Local.vPunchangle * 2);
 		QAngles.Normalize();
 		QAngles.AngleVectors(&vecFOV, NULL, NULL);
 		vecFOV.Normalize();
@@ -346,7 +429,7 @@ void CAimBot::LegitAimbot(struct usercmd_s *cmd)
 		/*if (cmd->buttons & IN_ATTACK && CanAttack())
 			g_NoSpread.GetSpreadOffset(g_Local.weapon.random_seed, 1, QNewAngles, QNewAngles);*/
 
-		if (flSpeedScaleFov > 0 && flSpeedScaleFov <= 100 && g_Local.vPunchangle.IsZero() && !isnan(g_PlayerExtraInfoList[iTarget].fHitboxFOV[iHitbox]))
+		if (flSpeedScaleFov > 0 && flSpeedScaleFov <= 100 && g_Local.vPunchangle.IsZero() && !std::isnan(g_PlayerExtraInfoList[iTarget].fHitboxFOV[iHitbox]))
 			flSpeed = flSpeed - (((g_PlayerExtraInfoList[iTarget].fHitboxFOV[iHitbox] * (flSpeed / m_flCurrentFOV)) * flSpeedScaleFov) / 100);//speed - (((fov * (speed / 180)) * scale) / 100)
 
 		SmoothAimAngles(QMyAngles, QNewAngles, QSmoothAngles, flSpeed, bSpeedSpiral, flSpeedSpiralX, flSpeedSpiralY);
@@ -428,9 +511,12 @@ void CAimBot::LegitAimbot(struct usercmd_s *cmd)
 		{
 			QSmoothAngles.Normalize();
 
-			g_Utils.MakeAngle(false, QSmoothAngles, cmd);
+			if (ShouldWriteAimAngles(QSmoothAngles, cmd))
+			{
+				g_Utils.MakeAngle(false, QSmoothAngles, cmd);
 
-			g_Engine.SetViewAngles(QSmoothAngles);
+				g_Engine.SetViewAngles(QSmoothAngles);
+			}
 
 			if (!bBlock)
 				cmd->buttons |= IN_ATTACK;
@@ -444,205 +530,5 @@ void CAimBot::LegitAimbot(struct usercmd_s *cmd)
 	else if (flBlockAttackAfterKill > 0 && GetTickCount() - dwBlockAttack < flBlockAttackAfterKill)
 	{
 		cmd->buttons &= ~IN_ATTACK;
-	}
-}
-
-void CAimBot::RageAimbot(struct usercmd_s *cmd)
-{
-	if (!config.aimbot.enabled && !IsCurWeaponGun() || !CanAttack())
-		return;
-
-	std::deque<unsigned int> Hitboxes;
-
-	if (config.aimbot.hitbox == 1)//"Head", "Neck", "Chest", "Stomach"
-	{
-		Hitboxes.push_back(11);
-	}
-	else if (config.aimbot.hitbox == 2)
-	{
-		Hitboxes.push_back(10);
-	}
-	else if (config.aimbot.hitbox == 3)
-	{
-		Hitboxes.push_back(7);
-	}
-	else if (config.aimbot.hitbox == 4)
-	{
-		Hitboxes.push_back(0);
-	}
-	else if (config.aimbot.hitbox == 5)//All
-	{
-		for (unsigned int j = 0; j <= 11; j++)
-			Hitboxes.push_front(j);
-
-		for (int k = 12; k < g_Local.iMaxHitboxes; k++)
-			Hitboxes.push_back(k);
-	}
-	else if (config.aimbot.hitbox == 6)//Vital
-	{
-		for (unsigned int j = 0; j <= 11; j++)
-			Hitboxes.push_front(j);
-	}
-
-	if (Hitboxes.empty())
-		return;
-
-	unsigned int m_iTarget = 0;
-	int m_iHitbox = -1;
-	int m_iPoint = -1;
-
-	float m_flBestFOV = 180;
-	float m_flBestDist = 8192;
-
-	for (int id = 1; id <= g_Engine.GetMaxClients(); ++id)
-	{
-		if (id == g_Local.iIndex)
-			continue;
-
-		if (!g_Player[id].bAlive)
-			continue;
-
-		if (g_Player[id].bFriend)
-			continue;
-
-		if (!g_Player[id].bVisible)
-			continue;
-
-		if (!config.aimbot.teammates && g_Player[id].iTeam == g_Local.iTeam)
-			continue;
-
-		if (config.aimbot.delayShot)
-		{
-			cl_entity_s *ent = g_Engine.GetEntityByIndex(id);
-
-			if (ent && ent->curstate.frame != 0)
-				continue;
-		}
-
-		for (auto &&hitbox : Hitboxes)
-		{
-			if (g_PlayerExtraInfoList[id].bHitboxVisible[hitbox])
-			{
-				m_iHitbox = hitbox;
-				break;
-			}
-		}
-
-		if (m_iHitbox == -1)
-		{
-			for (auto &&hitbox : Hitboxes)
-			{
-				if (config.aimbot.multiPoint > 0)
-				{
-					if (config.aimbot.multiPoint == 1 && hitbox != 11)
-						continue;
-
-					if (config.aimbot.multiPoint == 2 && hitbox > 11)
-						continue;
-
-					for (unsigned int point = 0; point <= 8; ++point)
-					{
-						if (g_PlayerExtraInfoList[id].bHitboxPointsVisible[hitbox][point] && !g_PlayerExtraInfoList[id].bHitboxVisible[hitbox])
-						{
-							m_iPoint = point;
-							m_iHitbox = hitbox;
-							break;
-						}
-					}
-				}
-			}
-		}
-
-		if (m_iHitbox < 0 || m_iHitbox > g_Local.iMaxHitboxes)
-			continue;
-
-		if (g_Player[id].bPriority)
-		{
-			m_iTarget = id;
-			break;
-		}
-		//"Field of view", "Distance", "Cycle"
-		if (config.aimbot.targetSelection == 1)
-		{
-			if (g_PlayerExtraInfoList[id].fHitboxFOV[m_iHitbox] < m_flBestFOV)
-			{
-				m_flBestFOV = g_PlayerExtraInfoList[id].fHitboxFOV[m_iHitbox];
-				m_iTarget = id;
-			}
-		}
-		else if (config.aimbot.targetSelection == 2)
-		{
-			if (g_Player[id].flDist < m_flBestDist)
-			{
-				m_flBestDist = g_Player[id].flDist;
-				m_iTarget = id;
-			}
-		}
-		else if (config.aimbot.targetSelection == 3)
-		{
-			if (g_PlayerExtraInfoList[id].fHitboxFOV[m_iHitbox] < m_flBestFOV)
-			{
-				if (g_Player[id].flDist < m_flBestDist)
-				{
-					m_flBestFOV = g_PlayerExtraInfoList[id].fHitboxFOV[m_iHitbox];
-					m_flBestDist = g_Player[id].flDist;
-					m_iTarget = id;
-				}
-			}
-		}
-	}
-
-	if (m_iTarget > 0)
-	{
-		if (config.quick_stop_duck)
-		{
-			cmd->forwardmove = 0;
-			cmd->sidemove = 0;
-			cmd->upmove = 0;
-			cmd->buttons |= IN_DUCK;
-		}
-		else if (config.quick_stop)
-		{
-			cmd->forwardmove = 0;
-			cmd->sidemove = 0;
-			cmd->upmove = 0;
-		}
-
-		if (config.aimbot.autoscope && IsCurWeaponSniper() && g_Local.iFOV == DEFAULT_FOV)
-		{
-			cmd->buttons |= IN_ATTACK2;
-		}
-		else if (CanAttack())
-		{
-			QAngle QMyAngles, QAimAngles, QSmoothAngles;
-
-			Vector vAimOrigin;
-
-			if(m_iPoint >= 0 && m_iPoint < 8)
-				vAimOrigin = g_PlayerExtraInfoList[m_iTarget].vHitboxPoints[m_iHitbox][m_iPoint];
-			else
-				vAimOrigin = g_PlayerExtraInfoList[m_iTarget].vHitbox[m_iHitbox];
-
-			g_Engine.GetViewAngles(QMyAngles);
-
-			g_Utils.VectorAngles(vAimOrigin - g_Local.vEye, QAimAngles);
-
-			if (config.aimbot.perfectSilent)
-			{
-				g_Utils.MakeAngle(false, QAimAngles, cmd);
-				g_Utils.bSendpacket(false);
-			}
-			else {
-				g_Utils.MakeAngle(false, QAimAngles, cmd);
-
-				if (!config.aimbot.silent)
-					g_Engine.SetViewAngles(QAimAngles);
-			}
-
-			cmd->buttons |= IN_ATTACK;
-		}
-		else {
-			cmd->buttons &= ~IN_ATTACK;
-		}
 	}
 }

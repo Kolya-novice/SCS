@@ -55,7 +55,7 @@ private:
 	void Checkbox(int x, int y, bool &value, char *text);
 	void Slider(int x, int y, float min, float max, float &value, char *text = 0, bool ThisINT = false, char *amout = 0, bool extra = false);
 	void SliderInPallete(int x, int y, float min, float max, float &value, char *text = 0, bool ThisINT = false, char *amout = 0, bool extra = false);
-	void ListBox(int index, int x, int y, char *name, float &value, char **text, int size, bool default = false);
+	void ListBox(int index, int x, int y, char *name, float &value, char **text, int size, bool useDefault = false);
 	bool DrawButton(int x, int y, char *text);
 	void KeyBind(int x, int y, int &key);
 

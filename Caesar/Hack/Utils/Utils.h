@@ -41,6 +41,7 @@ public:
 extern CUtils g_Utils;
 
 extern unsigned int Cstrike_SequenceInfo[];
+unsigned int GetSequenceInfo(int sequence);
 
 void NormalizeAngles(float *angles);
 bool IsFreezePeriod(void);

@@ -346,391 +346,621 @@ void StudioProcessGait(entity_state_t *pplayer)
 //===================================================================================
 void __declspec(naked) oStudioRenderModel(void)
 {
+#if defined(__GNUC__)
+    __asm__ __volatile__("movl %0, %%ecx\n\tjmp *%1"
+                         : : "m"(pThis), "m"(g_StudioModelRenderer.StudioRenderModel));
+#else
 	_asm
 	{
 		mov ecx, pThis
 		jmp g_StudioModelRenderer.StudioRenderModel;
 	}
+#endif
 }
 void __declspec(naked)StudioRenderModel_Gate(void)
 {
+#if defined(__GNUC__)
+    __asm__ __volatile__("movl %%ecx, %0\n\tjmp %c1"
+                         : "=m"(pThis) : "i"(&StudioRenderModel));
+#else
 	_asm
 	{
 		mov pThis, ecx
 		jmp StudioRenderModel
 	}
+#endif
 }
 
 int __declspec(naked) oStudioDrawModel(int flags)
 {
+#if defined(__GNUC__)
+    __asm__ __volatile__("movl %0, %%ecx\n\tjmp *%1"
+                         : : "m"(pThis), "m"(g_StudioModelRenderer.StudioDrawModel));
+#else
 	_asm
 	{
 		mov ecx, pThis
 		jmp g_StudioModelRenderer.StudioDrawModel;
 	}
+#endif
 }
 void __declspec(naked) StudioDrawModel_Gate(void)
 {
+#if defined(__GNUC__)
+    __asm__ __volatile__("movl %%ecx, %0\n\tjmp %c1"
+                         : "=m"(pThis) : "i"(&StudioDrawModel));
+#else
 	_asm
 	{
 		mov pThis, ecx
 		jmp StudioDrawModel
 	}
+#endif
 }
 
 int __declspec(naked) oStudioDrawPlayer(int flags, struct entity_state_s *pplayer)
 {
+#if defined(__GNUC__)
+    __asm__ __volatile__("movl %0, %%ecx\n\tjmp *%1"
+                         : : "m"(pThis), "m"(g_StudioModelRenderer.StudioDrawPlayer));
+#else
 	_asm
 	{
 		mov ecx, pThis
 		jmp g_StudioModelRenderer.StudioDrawPlayer;
 	}
+#endif
 }
 void __declspec(naked) StudioDrawPlayer_Gate(void)
 {
+#if defined(__GNUC__)
+    __asm__ __volatile__("movl %%ecx, %0\n\tjmp %c1"
+                         : "=m"(pThis) : "i"(&StudioDrawPlayer));
+#else
 	_asm
 	{
 		mov pThis, ecx
 		jmp StudioDrawPlayer
 	}
+#endif
 }
 
 mstudioanim_t __declspec(naked) oStudioGetAnim(model_t *m_pSubModel, mstudioseqdesc_t *pseqdesc)
 {
+#if defined(__GNUC__)
+    __asm__ __volatile__("movl %0, %%ecx\n\tjmp *%1"
+                         : : "m"(pThis), "m"(g_StudioModelRenderer.StudioGetAnim));
+#else
 	_asm
 	{
 		mov ecx, pThis
 		jmp g_StudioModelRenderer.StudioGetAnim;
 	}
+#endif
 }
 void __declspec(naked) StudioGetAnim_Gate(void)
 {
+#if defined(__GNUC__)
+    __asm__ __volatile__("movl %%ecx, %0\n\tjmp %c1"
+                         : "=m"(pThis) : "i"(&StudioGetAnim));
+#else
 	_asm
 	{
 		mov pThis, ecx
 		jmp StudioGetAnim
 	}
+#endif
 }
 
 void __declspec(naked) oStudioSetUpTransform(int trivial_accept)
 {
+#if defined(__GNUC__)
+    __asm__ __volatile__("movl %0, %%ecx\n\tjmp *%1"
+                         : : "m"(pThis), "m"(g_StudioModelRenderer.StudioSetUpTransform));
+#else
 	_asm
 	{
 		mov ecx, pThis
 		jmp g_StudioModelRenderer.StudioSetUpTransform;
 	}
+#endif
 }
 void __declspec(naked) StudioSetUpTransform_Gate(void)
 {
+#if defined(__GNUC__)
+    __asm__ __volatile__("movl %%ecx, %0\n\tjmp %c1"
+                         : "=m"(pThis) : "i"(&StudioSetUpTransform));
+#else
 	_asm
 	{
 		mov pThis, ecx
 		jmp StudioSetUpTransform
 	}
+#endif
 }
 
 void __declspec(naked) oStudioSetupBones(void)
 {
+#if defined(__GNUC__)
+    __asm__ __volatile__("movl %0, %%ecx\n\tjmp *%1"
+                         : : "m"(pThis), "m"(g_StudioModelRenderer.StudioSetupBones));
+#else
 	_asm
 	{
 		mov ecx, pThis
 		jmp g_StudioModelRenderer.StudioSetupBones;
 	}
+#endif
 }
 void __declspec(naked) StudioSetupBones_Gate(void)
 {
+#if defined(__GNUC__)
+    __asm__ __volatile__("movl %%ecx, %0\n\tjmp %c1"
+                         : "=m"(pThis) : "i"(&StudioSetupBones));
+#else
 	_asm
 	{
 		mov pThis, ecx
 		jmp StudioSetupBones
 	}
+#endif
 }
 
 void __declspec(naked) oStudioCalcAttachments(void)
 {
+#if defined(__GNUC__)
+    __asm__ __volatile__("movl %0, %%ecx\n\tjmp *%1"
+                         : : "m"(pThis), "m"(g_StudioModelRenderer.StudioCalcAttachments));
+#else
 	_asm
 	{
 		mov ecx, pThis
 		jmp g_StudioModelRenderer.StudioCalcAttachments;
 	}
+#endif
 }
 void __declspec(naked) StudioCalcAttachments_Gate(void)
 {
+#if defined(__GNUC__)
+    __asm__ __volatile__("movl %%ecx, %0\n\tjmp %c1"
+                         : "=m"(pThis) : "i"(&StudioCalcAttachments));
+#else
 	_asm
 	{
 		mov pThis, ecx
 		jmp StudioCalcAttachments
 	}
+#endif
 }
 
 void __declspec(naked) oStudioSaveBones(void)
 {
+#if defined(__GNUC__)
+    __asm__ __volatile__("movl %0, %%ecx\n\tjmp *%1"
+                         : : "m"(pThis), "m"(g_StudioModelRenderer.StudioSaveBones));
+#else
 	_asm
 	{
 		mov ecx, pThis
 		jmp g_StudioModelRenderer.StudioSaveBones;
 	}
+#endif
 }
 void __declspec(naked) StudioSaveBones_Gate(void)
 {
+#if defined(__GNUC__)
+    __asm__ __volatile__("movl %%ecx, %0\n\tjmp %c1"
+                         : "=m"(pThis) : "i"(&StudioSaveBones));
+#else
 	_asm
 	{
 		mov pThis, ecx
 		jmp StudioSaveBones
 	}
+#endif
 }
 
 void __declspec(naked) oStudioMergeBones(model_t *m_pSubModel)
 {
+#if defined(__GNUC__)
+    __asm__ __volatile__("movl %0, %%ecx\n\tjmp *%1"
+                         : : "m"(pThis), "m"(g_StudioModelRenderer.StudioMergeBones));
+#else
 	_asm
 	{
 		mov ecx, pThis
 		jmp g_StudioModelRenderer.StudioMergeBones;
 	}
+#endif
 }
 void __declspec(naked) StudioMergeBones_Gate(void)
 {
+#if defined(__GNUC__)
+    __asm__ __volatile__("movl %%ecx, %0\n\tjmp %c1"
+                         : "=m"(pThis) : "i"(&StudioMergeBones));
+#else
 	_asm
 	{
 		mov pThis, ecx
 		jmp StudioMergeBones
 	}
+#endif
 }
 
 float __declspec(naked) oStudioEstimateInterpolant(void)
 {
+#if defined(__GNUC__)
+    __asm__ __volatile__("movl %0, %%ecx\n\tjmp *%1"
+                         : : "m"(pThis), "m"(g_StudioModelRenderer.StudioEstimateInterpolant));
+#else
 	_asm
 	{
 		mov ecx, pThis
 		jmp g_StudioModelRenderer.StudioEstimateInterpolant;
 	}
+#endif
 }
 void __declspec(naked) StudioEstimateInterpolant_Gate(void)
 {
+#if defined(__GNUC__)
+    __asm__ __volatile__("movl %%ecx, %0\n\tjmp %c1"
+                         : "=m"(pThis) : "i"(&StudioEstimateInterpolant));
+#else
 	_asm
 	{
 		mov pThis, ecx
 		jmp StudioEstimateInterpolant
 	}
+#endif
 }
 
 float __declspec(naked) oStudioEstimateFrame(mstudioseqdesc_t *pseqdesc)
 {
+#if defined(__GNUC__)
+    __asm__ __volatile__("movl %0, %%ecx\n\tjmp *%1"
+                         : : "m"(pThis), "m"(g_StudioModelRenderer.StudioEstimateFrame));
+#else
 	_asm
 	{
 		mov ecx, pThis
 		jmp g_StudioModelRenderer.StudioEstimateFrame;
 	}
+#endif
 }
 void __declspec(naked) StudioEstimateFrame_Gate(void)
 {
+#if defined(__GNUC__)
+    __asm__ __volatile__("movl %%ecx, %0\n\tjmp %c1"
+                         : "=m"(pThis) : "i"(&StudioEstimateFrame));
+#else
 	_asm
 	{
 		mov pThis, ecx
 		jmp StudioEstimateFrame
 	}
+#endif
 }
 
 void __declspec(naked) oStudioFxTransform(cl_entity_t *ent, float transform[3][4])
 {
+#if defined(__GNUC__)
+    __asm__ __volatile__("movl %0, %%ecx\n\tjmp *%1"
+                         : : "m"(pThis), "m"(g_StudioModelRenderer.StudioFxTransform));
+#else
 	_asm
 	{
 		mov ecx, pThis
 		jmp g_StudioModelRenderer.StudioFxTransform;
 	}
+#endif
 }
 void __declspec(naked) StudioFxTransforme_Gate(void)
 {
+#if defined(__GNUC__)
+    __asm__ __volatile__("movl %%ecx, %0\n\tjmp %c1"
+                         : "=m"(pThis) : "i"(&StudioFxTransform));
+#else
 	_asm
 	{
 		mov pThis, ecx
 		jmp StudioFxTransform
 	}
+#endif
 }
 
 void __declspec(naked) oStudioSlerpBones(vec4_t q1[], float pos1[][3], vec4_t q2[], float pos2[][3], float s)
 {
+#if defined(__GNUC__)
+    __asm__ __volatile__("movl %0, %%ecx\n\tjmp *%1"
+                         : : "m"(pThis), "m"(g_StudioModelRenderer.StudioSlerpBones));
+#else
 	_asm
 	{
 		mov ecx, pThis
 		jmp g_StudioModelRenderer.StudioSlerpBones;
 	}
+#endif
 }
 void __declspec(naked) StudioSlerpBones_Gate(void)
 {
+#if defined(__GNUC__)
+    __asm__ __volatile__("movl %%ecx, %0\n\tjmp %c1"
+                         : "=m"(pThis) : "i"(&StudioSlerpBones));
+#else
 	_asm
 	{
 		mov pThis, ecx
 		jmp StudioSlerpBones
 	}
+#endif
 }
 
 void __declspec(naked) oStudioCalcBoneAdj(float dadt, float *adj, const byte *pcontroller1, const byte *pcontroller2, byte mouthopen)
 {
+#if defined(__GNUC__)
+    __asm__ __volatile__("movl %0, %%ecx\n\tjmp *%1"
+                         : : "m"(pThis), "m"(g_StudioModelRenderer.StudioCalcBoneAdj));
+#else
 	_asm
 	{
 		mov ecx, pThis
 		jmp g_StudioModelRenderer.StudioCalcBoneAdj;
 	}
+#endif
 }
 void __declspec(naked) StudioCalcBoneAdj_Gate(void)
 {
+#if defined(__GNUC__)
+    __asm__ __volatile__("movl %%ecx, %0\n\tjmp %c1"
+                         : "=m"(pThis) : "i"(&StudioCalcBoneAdj));
+#else
 	_asm
 	{
 		mov pThis, ecx
 		jmp StudioCalcBoneAdj
 	}
+#endif
 }
 
 void __declspec(naked) oStudioCalcBoneQuaterion(int frame, float s, mstudiobone_t *pbone, mstudioanim_t *panim, float *adj, float *q)
 {
+#if defined(__GNUC__)
+    __asm__ __volatile__("movl %0, %%ecx\n\tjmp *%1"
+                         : : "m"(pThis), "m"(g_StudioModelRenderer.StudioCalcBoneQuaterion));
+#else
 	_asm
 	{
 		mov ecx, pThis
 		jmp g_StudioModelRenderer.StudioCalcBoneQuaterion;
 	}
+#endif
 }
 void __declspec(naked) StudioCalcBoneQuaterion_Gate(void)
 {
+#if defined(__GNUC__)
+    __asm__ __volatile__("movl %%ecx, %0\n\tjmp %c1"
+                         : "=m"(pThis) : "i"(&StudioCalcBoneQuaterion));
+#else
 	_asm
 	{
 		mov pThis, ecx
 		jmp StudioCalcBoneQuaterion
 	}
+#endif
 }
 
 void __declspec(naked) oStudioCalcBonePosition(int frame, float s, mstudiobone_t *pbone, mstudioanim_t *panim, float *adj, float *pos)
 {
+#if defined(__GNUC__)
+    __asm__ __volatile__("movl %0, %%ecx\n\tjmp *%1"
+                         : : "m"(pThis), "m"(g_StudioModelRenderer.StudioCalcBonePosition));
+#else
 	_asm
 	{
 		mov ecx, pThis
 		jmp g_StudioModelRenderer.StudioCalcBonePosition;
 	}
+#endif
 }
 void __declspec(naked) StudioCalcBonePosition_Gate(void)
 {
+#if defined(__GNUC__)
+    __asm__ __volatile__("movl %%ecx, %0\n\tjmp %c1"
+                         : "=m"(pThis) : "i"(&StudioCalcBonePosition));
+#else
 	_asm
 	{
 		mov pThis, ecx
 		jmp StudioCalcBonePosition
 	}
+#endif
 }
 
 void __declspec(naked) oStudioCalcRotations(float pos[][3], vec4_t *q, mstudioseqdesc_t *pseqdesc, mstudioanim_t *panim, float f)
 {
+#if defined(__GNUC__)
+    __asm__ __volatile__("movl %0, %%ecx\n\tjmp *%1"
+                         : : "m"(pThis), "m"(g_StudioModelRenderer.StudioCalcRotations));
+#else
 	_asm
 	{
 		mov ecx, pThis
 		jmp g_StudioModelRenderer.StudioCalcRotations;
 	}
+#endif
 }
 void __declspec(naked) StudioCalcRotations_Gate(void)
 {
+#if defined(__GNUC__)
+    __asm__ __volatile__("movl %%ecx, %0\n\tjmp %c1"
+                         : "=m"(pThis) : "i"(&StudioCalcRotations));
+#else
 	_asm
 	{
 		mov pThis, ecx
 		jmp StudioCalcRotations
 	}
+#endif
 }
 
 void __declspec(naked) oStudioRenderFinal(void)
 {
+#if defined(__GNUC__)
+    __asm__ __volatile__("movl %0, %%ecx\n\tjmp *%1"
+                         : : "m"(pThis), "m"(g_StudioModelRenderer.StudioRenderFinal));
+#else
 	_asm
 	{
 		mov ecx, pThis
 		jmp g_StudioModelRenderer.StudioRenderFinal;
 	}
+#endif
 }
 void __declspec(naked) StudioRenderFinal_Gate(void)
 {
+#if defined(__GNUC__)
+    __asm__ __volatile__("movl %%ecx, %0\n\tjmp %c1"
+                         : "=m"(pThis) : "i"(&StudioRenderFinal));
+#else
 	_asm
 	{
 		mov pThis, ecx
 		jmp StudioRenderFinal
 	}
+#endif
 }
 
 void __declspec(naked) oStudioRenderFinal_Software(void)
 {
+#if defined(__GNUC__)
+    __asm__ __volatile__("movl %0, %%ecx\n\tjmp *%1"
+                         : : "m"(pThis), "m"(g_StudioModelRenderer.StudioRenderFinal_Software));
+#else
 	_asm
 	{
 		mov ecx, pThis
 		jmp g_StudioModelRenderer.StudioRenderFinal_Software;
 	}
+#endif
 }
 void __declspec(naked) StudioRenderFinal_Software_Gate(void)
 {
+#if defined(__GNUC__)
+    __asm__ __volatile__("movl %%ecx, %0\n\tjmp %c1"
+                         : "=m"(pThis) : "i"(&StudioRenderFinal_Software));
+#else
 	_asm
 	{
 		mov pThis, ecx
 		jmp StudioRenderFinal_Software
 	}
+#endif
 }
 
 void __declspec(naked) oStudioRenderFinal_Hardware(void)
 {
+#if defined(__GNUC__)
+    __asm__ __volatile__("movl %0, %%ecx\n\tjmp *%1"
+                         : : "m"(pThis), "m"(g_StudioModelRenderer.StudioRenderFinal_Hardware));
+#else
 	_asm
 	{
 		mov ecx, pThis
 		jmp g_StudioModelRenderer.StudioRenderFinal_Hardware;
 	}
+#endif
 }
 void __declspec(naked) StudioRenderFinal_Hardware_Gate(void)
 {
+#if defined(__GNUC__)
+    __asm__ __volatile__("movl %%ecx, %0\n\tjmp %c1"
+                         : "=m"(pThis) : "i"(&StudioRenderFinal_Hardware));
+#else
 	_asm
 	{
 		mov pThis, ecx
 		jmp StudioRenderFinal_Hardware
 	}
+#endif
 }
 
 void __declspec(naked) oStudioPlayerBlend(mstudioseqdesc_t *pseqdesc, int *pBlend, float *pPitch)
 {
+#if defined(__GNUC__)
+    __asm__ __volatile__("movl %0, %%ecx\n\tjmp *%1"
+                         : : "m"(pThis), "m"(g_StudioModelRenderer.StudioPlayerBlend));
+#else
 	_asm
 	{
 		mov ecx, pThis
 		jmp g_StudioModelRenderer.StudioPlayerBlend;
 	}
+#endif
 }
 void __declspec(naked) StudioPlayerBlend_Gate(void)
 {
+#if defined(__GNUC__)
+    __asm__ __volatile__("movl %%ecx, %0\n\tjmp %c1"
+                         : "=m"(pThis) : "i"(&StudioPlayerBlend));
+#else
 	_asm
 	{
 		mov pThis, ecx
 		jmp StudioPlayerBlend
 	}
+#endif
 }
 
 void __declspec(naked) oStudioEstimateGait(entity_state_t *pplayer)
 {
+#if defined(__GNUC__)
+    __asm__ __volatile__("movl %0, %%ecx\n\tjmp *%1"
+                         : : "m"(pThis), "m"(g_StudioModelRenderer.StudioEstimateGait));
+#else
 	_asm
 	{
 		mov ecx, pThis
 		jmp g_StudioModelRenderer.StudioEstimateGait;
 	}
+#endif
 }
 void __declspec(naked) StudioEstimateGait_Gate(void)
 {
+#if defined(__GNUC__)
+    __asm__ __volatile__("movl %%ecx, %0\n\tjmp %c1"
+                         : "=m"(pThis) : "i"(&StudioEstimateGait));
+#else
 	_asm
 	{
 		mov pThis, ecx
 		jmp StudioEstimateGait
 	}
+#endif
 }
 
 void __declspec(naked) oStudioProcessGait(entity_state_t *pplayer)
 {
+#if defined(__GNUC__)
+    __asm__ __volatile__("movl %0, %%ecx\n\tjmp *%1"
+                         : : "m"(pThis), "m"(g_StudioModelRenderer.StudioProcessGait));
+#else
 	_asm
 	{
 		mov ecx, pThis
 		jmp g_StudioModelRenderer.StudioProcessGait;
 	}
+#endif
 }
 void __declspec(naked) StudioProcessGait_Gate(void)
 {
+#if defined(__GNUC__)
+    __asm__ __volatile__("movl %%ecx, %0\n\tjmp %c1"
+                         : "=m"(pThis) : "i"(&StudioProcessGait));
+#else
 	_asm
 	{
 		mov pThis, ecx
 		jmp StudioProcessGait
 	}
+#endif
 }

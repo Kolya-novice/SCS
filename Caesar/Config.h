@@ -12,21 +12,17 @@ public:
 
     bool hide_from_obs = false;
 
-    struct {
-        bool enabled = false;
-        bool teammates = false;
-        bool delayShot = false;
-        float targetSelection = 3.0f;
-        float hitbox = 1.0f;
-        float multiPoint = 0.0f;
-        bool penetration = false;
-        bool silent = false;
-        bool perfectSilent = false;
-        bool autoscope = false;
-    } aimbot;
-
     bool quick_stop = false;
     bool quick_stop_duck = false;
+
+    // Recoil control system: pulls the view down against the recoil while
+    // firing, so the crosshair stays on target during a spray.
+    struct {
+        bool enabled = false;
+        float strength = 100.0f;   // % of the recoil that is compensated
+        float speed = 100.0f;      // % of the compensation applied every frame
+        bool only_while_firing = true;
+    } rcs;
 
     struct {
         bool enabled = false;
@@ -112,6 +108,16 @@ public:
     bool esp_sound = false;
     bool esp_health = false;
 
+    // Sound-based player tracker: keeps the last heard position of every
+    // player and draws it while the server hides the entity (WH blocker).
+    bool esp_sound_track = true;
+    // How long a player is still drawn from his last known data (ms).
+    int esp_history_time = 5000;
+
+    // Keep the amount of per-frame view angle changes low (bypasses the
+    // UltimateAntiCheat check that flags changing angles every frame).
+    bool uac_safe_angles = true;
+
     float esp_alpha = 200.0f;
 
     bool esp_line_of_sight = false;
@@ -187,16 +193,12 @@ public:
     bool nospread = false;
     float nospread_method = 1.0f;
 
-    float aa_yaw_while_running = 0.0f;
-    float aa_yaw = 0.0f;
-    float aa_yaw_static = 0.0f;
-    float aa_pitch = 0.0f;
-    float aa_edge = 0.0f;
-
     bool legit_teammates = false;
     bool trigger_only_zoomed = false;
     float block_attack_after_kill = 0.0f;
     int trigger_key = -1;
+    // How long the crosshair has to stay on a hitbox before the trigger fires (ms).
+    float trigger_delay = 40.0f;
 
     float menu_legit_global_section = 1.0f;
     float menu_legit_sub_section = 1.0f;

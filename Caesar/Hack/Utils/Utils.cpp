@@ -1,5 +1,7 @@
 #include "../../Required.h"
 #include <io.h>
+#include <cfloat>
+#include "../Visuals/EspMath.h"
 #include "../../Config.h"
 
 extern Config config;
@@ -20,6 +22,12 @@ unsigned int Cstrike_SequenceInfo[] =
     4,    4,    4,    4,    4,    4,    4,    4,    4,    4, // 100..109
     4														 // 110
 };
+
+unsigned int GetSequenceInfo(int sequence)
+{
+    return sequence >= 0 && static_cast<unsigned int>(sequence) < sizeof(Cstrike_SequenceInfo) / sizeof(*Cstrike_SequenceInfo)
+        ? Cstrike_SequenceInfo[sequence] : 0;
+}
 
 void native_memwrite(uintptr_t adr, uintptr_t ptr, int size)
 {
@@ -77,17 +85,11 @@ float CUtils::Armor(float flDamage, int ArmorValue)
 
 bool CUtils::bCalcScreen(float *pflOrigin, float *pflVecScreen)
 {
-    int iResult = g_Engine.pTriAPI->WorldToScreen(pflOrigin, pflVecScreen);
-
-    if (pflVecScreen[0] < 1 && pflVecScreen[1] < 1 && pflVecScreen[0] > -1 && pflVecScreen[1] > -1 && !iResult)
-    {
-        pflVecScreen[0] = pflVecScreen[0] * (g_Screen.iWidth / 2) + (g_Screen.iWidth / 2);
-        pflVecScreen[1] = -pflVecScreen[1] * (g_Screen.iHeight / 2) + (g_Screen.iHeight / 2);
-
-        return true;
-    }
-
-    return false;
+    if (!pflOrigin || !pflVecScreen || !g_Engine.pTriAPI ||
+        !std::isfinite(pflOrigin[0]) || !std::isfinite(pflOrigin[1]) || !std::isfinite(pflOrigin[2])) return false;
+    float projected[3]{};
+    const bool behind = g_Engine.pTriAPI->WorldToScreen(pflOrigin, projected) != 0;
+    return esp::Project(projected[0], projected[1], behind, g_Screen.iWidth, g_Screen.iHeight, pflVecScreen);
 }
 
 bool CUtils::bFileExists(const char *cFileName) { return _access(cFileName, 0) != -1; }
@@ -173,7 +175,7 @@ bool CUtils::IsPlayerAlive(struct cl_entity_s *ent)
     if (!g_Player[ent->index].bUpdated)
         return false;
 
-    if (Cstrike_SequenceInfo[ent->curstate.sequence] == SEQUENCE_DIE && !ent->curstate.weaponmodel && !g_Player[ent->index].bAliveInScoreTab)
+    if (GetSequenceInfo(ent->curstate.sequence) == SEQUENCE_DIE && !ent->curstate.weaponmodel && !g_Player[ent->index].bAliveInScoreTab)
         return false;
 
     return true;
@@ -187,7 +189,7 @@ bool CUtils::IsLocalAlive(struct cl_entity_s *ent)
     if (!ent->player)
         return false;
 
-    if (g_Local.iHealth <= NULL)
+    if (g_Local.iHealth <= 0)
         return false;
 
     if (g_Local.iTeam != TERRORIST && g_Local.iTeam != CT)

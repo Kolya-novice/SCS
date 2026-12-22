@@ -20,8 +20,13 @@ public:
 	virtual int GetModuleCount() = 0;
 	virtual const char *GetModuleLabel(int moduleIndex) = 0;
 	virtual CreateInterfaceFn GetModuleFactory(int moduleIndex) = 0;
-	virtual bool ActivateModule(int moduleIndex) = 0;
-	virtual bool ActivateModule(const char *moduleName) = 0;
+	#if defined(__GNUC__)
+    virtual bool ActivateModule(const char *moduleName) = 0;
+    virtual bool ActivateModule(int moduleIndex) = 0;
+#else
+    virtual bool ActivateModule(int moduleIndex) = 0;
+    virtual bool ActivateModule(const char *moduleName) = 0;
+#endif
 	virtual void SetPlatformToRestart() = 0;
 };
 

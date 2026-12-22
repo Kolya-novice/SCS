@@ -9,7 +9,7 @@ public:
 	void DrawLine(int x0, int y0, int x1, int y1, int r, int g, int b, int a);
 	void DrawString(vgui::HFont font, int x, int y, int r, int g, int b, int a, DWORD alignment, const char* msg, ...);
 	void DrawStringACP(vgui::HFont font, int x, int y, int r, int g, int b, int a, DWORD alignment, const char* msg, ...);
-	void DrawPlayerBox(int x, int y, int w, int h, int r, int g, int b, int a);
+	void DrawPlayerBox(float x, float y, float w, float h, int r, int g, int b, int a);
 	void DrawBox(int x, int y, int w, int h, int r, int g, int b, int a);
 	void DrawTexture(int id, int x0, int y0, int x1, int y1, int r = 255, int g = 255, int b = 255, int a = 255);
 

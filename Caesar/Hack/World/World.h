@@ -90,7 +90,7 @@ extern CBasePlayer g_Player[MAX_CLIENTS + 1];
 class CBaseEntity
 {
 public:
-	char *szModelName;
+	char szModelName[128];
 
 	unsigned int iIndex;
 	unsigned int iResolvedIndex;

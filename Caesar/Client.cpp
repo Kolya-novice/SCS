@@ -100,7 +100,8 @@ void CL_CreateMove(float frametime, struct usercmd_s *cmd, int active)
 		g_NoRecoil.CL_CreateMove(cmd);
 		g_NoSpread.CL_CreateMove(cmd);
 
-		g_Misc.AntiAim(cmd);
+		g_RCS.CL_CreateMove(cmd);
+
 		g_Misc.FakeLag(cmd);
 		g_Misc.NameStealer();
 	}
@@ -241,7 +242,7 @@ int HUD_AddEntity(int type, struct cl_entity_s *ent, const char *modelname)
 
 			if (config.bullets_trace)
 			{
-				int seq = Cstrike_SequenceInfo[ent->curstate.sequence];
+				int seq = GetSequenceInfo(ent->curstate.sequence);
 
 				if (seq == SEQUENCE_SHOOT && g_PlayerExtraInfoList[ent->index].szWeaponName != NULL && lstrcmpA(g_PlayerExtraInfoList[ent->index].szWeaponName, "knife"))
 				{
@@ -323,8 +324,8 @@ void HookClient()
 
 	HookUserMessages();
 
-	PreS_DynamicSound_s = (PreS_DynamicSound_t)DetourAttach((PVOID*)g_Offsets.PreS_DynamicSound(), (PVOID)&PreS_DynamicSound);
-	CL_Move_s = (CL_Move_t)DetourAttach((PVOID*)g_Offsets.CL_Move(), (PVOID)&CL_Move);
+	PreS_DynamicSound_s = (PreS_DynamicSound_t)AttachInlineHook((PVOID)g_Offsets.PreS_DynamicSound(), (PVOID)&PreS_DynamicSound);
+	CL_Move_s = (CL_Move_t)AttachInlineHook((PVOID)g_Offsets.CL_Move(), (PVOID)&CL_Move);
 
 	g_Offsets.EnablePageWrite((DWORD)g_pStudioModelRenderer, sizeof(StudioModelRenderer_t));
 	g_pStudioModelRenderer->StudioRenderModel = StudioRenderModel_Gate;

@@ -27,7 +27,7 @@ void CNoRecoil::V_CalcRefdef(struct ref_params_s *pparams)
 
 void CNoRecoil::CL_CreateMove(struct usercmd_s *cmd)
 {
-	if (config.aimbot.enabled && config.norecoil && IsCurWeaponGun() && cmd->buttons & IN_ATTACK && CanAttack())
+	if (config.norecoil && IsCurWeaponGun() && cmd->buttons & IN_ATTACK && CanAttack())
 	{
 		cmd->viewangles -= g_Local.vNoRecoilAngle;
 	}

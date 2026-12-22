@@ -1,4 +1,5 @@
 #include "../../../Required.h"
+#include <algorithm>
 
 static int gcTextures = 0;
 static char grgszTextureName[CTEXTURESMAX][CBTEXTURENAMEMAX];
@@ -156,7 +157,7 @@ void PM_InitTextureTypes(struct playermove_s *ppmove)
 			continue;
 
 		// null-terminate name and save in sentences array
-		j = min(j, CBTEXTURENAMEMAX - 1 + i);
+		j = std::min(j, CBTEXTURENAMEMAX - 1 + i);
 		buffer[j] = '\0';
 
 		strcpy(&(grgszTextureName[gcTextures++][0]), &(buffer[i]));

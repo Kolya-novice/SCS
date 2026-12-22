@@ -5,6 +5,7 @@
 #include "../../Required.h"
 #include "../../icons.h"
 #include "../../Config.h"
+#include "EspMath.h"
 
 extern Config config;
 CVisuals g_Visuals;
@@ -13,6 +14,18 @@ struct {
     std::deque<Vector> vPoints;
     DWORD dwUpdated;
 } Grenades[256];
+
+// Sounds are transmitted separately from entity states, so a WH blocker that
+// stops entity updates does not stop them.  The last position every player was
+// heard at is kept here.
+struct heard_player_t
+{
+    Vector vOrigin;
+    DWORD dwTime;
+    bool bValid;
+};
+
+static heard_player_t HeardPlayers[MAX_CLIENTS + 1];
 
 void CVisuals::IconInit()
 {
@@ -116,7 +129,7 @@ void CVisuals::DrawHistory(int i)
     bool m_bScreenTop = g_Utils.bCalcScreen(Top, ScreenTop);
     bool m_bScreenBot = g_Utils.bCalcScreen(Bot, ScreenBot);
 
-    if (m_bScreenTop && m_bScreenBot)
+    if (m_bScreenTop && m_bScreenBot && ScreenBot[1] < ScreenTop[1])
     {
         float _h = ScreenBot[1] - ScreenTop[1];
         float box_height = g_Player[i].bDucked ? _h : _h * 0.9f;
@@ -129,21 +142,21 @@ void CVisuals::DrawHistory(int i)
 
         if (config.esp_weapon > 0 && szWeapon)
         {
-            unsigned int y = ScreenBot[1] + (8 - _h);
+            const int y = static_cast<int>(ScreenBot[1] + 8.0f - _h);
 
             g_Drawing.DrawString(ESP, ScreenTop[0], y, r, g, b, 255, FONT_CENTER, "%s", szWeapon);
         }
 
         if (config.esp_distance)
         {
-            unsigned int y = ScreenBot[1] + (-8 - _h);
+            const int y = static_cast<int>(ScreenBot[1] - 8.0f - _h);
 
             g_Drawing.DrawString(ESP, ScreenTop[0], y, r, g, b, config.esp_alpha, FONT_CENTER, "%.f", g_Player[i].flDist);
         }
 
         if (config.esp_name && g_PlayerInfoList[i].name != NULL)
         {
-            unsigned int y = box_height - 8 + ScreenTop[1];
+            const int y = static_cast<int>(ScreenTop[1] - 8.0f);
 
             g_Drawing.DrawString(ESP, ScreenTop[0], y, r, g, b, config.esp_alpha, FONT_CENTER, "%s", g_PlayerInfoList[i].name);
         }
@@ -211,11 +224,13 @@ void CVisuals::Run()
         if (!g_Player[i].bAliveInScoreTab)
             continue;
 
-        if (GetTickCount() - g_Player[i].dwHistory > 2000)
+        if (GetTickCount() - g_Player[i].dwHistory > static_cast<DWORD>(config.esp_history_time > 0 ? config.esp_history_time : 5000))
             continue;
 
         DrawHistory(i);
     }
+
+    DrawSoundTracker();
 
     SoundESP();
 
@@ -238,7 +253,7 @@ void CVisuals::Run()
 
 void CVisuals::DrawAimBotFOV()
 {
-    if (g_Local.bAlive && IsCurWeaponGun() && !config.aimbot.enabled && config.draw_aim_fov && g_AimBot.m_flCurrentFOV > 0 && g_AimBot.m_flCurrentFOV < 45 && g_Local.iFOV)
+    if (g_Local.bAlive && IsCurWeaponGun() && config.draw_aim_fov && g_AimBot.m_flCurrentFOV > 0 && g_AimBot.m_flCurrentFOV < 45 && g_Local.iFOV)
     {
         float x = g_Screen.iWidth * 0.5f;
         float y = g_Screen.iHeight * 0.5f;
@@ -424,8 +439,31 @@ void CVisuals::TraceGrenade()
     vecOut = vecStart;
 }
 
+static void TrackHeardPlayer(const my_sound_t& sound)
+{
+    if (!config.esp_sound_track)
+        return;
+
+    if (sound.id <= 0 || sound.id > MAX_CLIENTS || sound.id == static_cast<int>(g_Local.iIndex))
+        return;
+
+    const char* name = sound.name.c_str();
+
+    // Sounds produced away from the player's body.
+    if (strstr(name, "pl_shell") || strstr(name, "ric") || strstr(name, "glass") || strstr(name, "debris"))
+        return;
+
+    HeardPlayers[sound.id].vOrigin = sound.origin;
+    HeardPlayers[sound.id].dwTime = sound.timestamp;
+    HeardPlayers[sound.id].bValid = true;
+}
+
 void CVisuals::SoundESP()
 {
+    // Track every player sound, even when the sound boxes are disabled.
+    for (const my_sound_t& heard : mySounds)
+        TrackHeardPlayer(heard);
+
     if (config.esp_sound)
     {
         for (my_sound_t sound : mySounds)
@@ -437,36 +475,36 @@ void CVisuals::SoundESP()
             {
                 if (!g_Utils.bPathFree(g_Local.vEye, sound.origin))
                 {
-                    if (!strstr(sound.name, "pl_shell") &&
-                        !strstr(sound.name, "ric") &&
-                        !strstr(sound.name, "die") &&
-                        !strstr(sound.name, "glass") &&
-                        !strstr(sound.name, "debris"))
+                    if (!strstr(sound.name.c_str(), "pl_shell") &&
+                        !strstr(sound.name.c_str(), "ric") &&
+                        !strstr(sound.name.c_str(), "die") &&
+                        !strstr(sound.name.c_str(), "glass") &&
+                        !strstr(sound.name.c_str(), "debris"))
                     {
                         color24 color;
                         color.r = 255;
                         color.g = 255;
                         color.b = 255;
 
-                        if (strstr(sound.name, "weapons"))
+                        if (strstr(sound.name.c_str(), "weapons"))
                         {
-                            if (strstr(sound.name, "explode3") || strstr(sound.name, "explode4") || strstr(sound.name, "he_bounce")) {
+                            if (strstr(sound.name.c_str(), "explode3") || strstr(sound.name.c_str(), "explode4") || strstr(sound.name.c_str(), "he_bounce")) {
                                 color.g = 0; color.b = 0;
                             }
-                            else if (strstr(sound.name, "sg_explode")) {
+                            else if (strstr(sound.name.c_str(), "sg_explode")) {
                                 color.r = 0; color.b = 0;
                             }
-                            else if (strstr(sound.name, "c4_")) {
+                            else if (strstr(sound.name.c_str(), "c4_")) {
                                 color.r = 0; color.g = 0;
                             }
-                            else if (strstr(sound.name, "flashbang")) {
+                            else if (strstr(sound.name.c_str(), "flashbang")) {
                                 color.r = 0; color.g = 100; color.b = 100;
                             }
                             else {
                                 color.r = 162; color.g = 0;
                             }
                         }
-                        else if (strstr(sound.name, "player") && strstr(sound.name, "pl_")) {
+                        else if (strstr(sound.name.c_str(), "player") && strstr(sound.name.c_str(), "pl_")) {
                             color.r = 100; color.g = 200; color.b = 160;
                         }
 
@@ -474,6 +512,78 @@ void CVisuals::SoundESP()
                     }
                 }
             }
+        }
+    }
+}
+
+// Draws the last position a player was heard at.  Works for players whose
+// entity states are suppressed by a WH blocker (whblocker, UAC, ...).
+void CVisuals::DrawSoundTracker()
+{
+    if (!config.esp || !config.esp_sound_track || !g_Local.bAlive)
+        return;
+
+    const DWORD now = GetTickCount();
+    const int maxAge = config.esp_history_time > 0 ? config.esp_history_time : 5000;
+
+    for (int i = 1; i <= MAX_CLIENTS; i++)
+    {
+        if (i == static_cast<int>(g_Local.iIndex))
+            continue;
+
+        if (!HeardPlayers[i].bValid)
+            continue;
+
+        if (!g_Player[i].bAliveInScoreTab)
+            continue;
+
+        if (!config.esp_teammates && g_Player[i].iTeam == g_Local.iTeam)
+            continue;
+
+        // Normal ESP already draws him with fresh entity data.
+        if (g_Player[i].bUpdated && g_Player[i].bAlive)
+            continue;
+
+        const DWORD age = now - HeardPlayers[i].dwTime;
+
+        if (age > static_cast<DWORD>(maxAge))
+            continue;
+
+        const Vector& origin = HeardPlayers[i].vOrigin;
+
+        if (!std::isfinite(origin.x) || !std::isfinite(origin.y) || !std::isfinite(origin.z) || origin.IsZero())
+            continue;
+
+        const int alpha = static_cast<int>(config.esp_alpha * (1.0f - static_cast<float>(age) / static_cast<float>(maxAge)));
+
+        Vector top(origin.x, origin.y, origin.z - 36.0f);
+        Vector bot(origin.x, origin.y, origin.z + 36.0f);
+
+        float screenTop[2], screenBot[2];
+
+        const bool bTop = g_Utils.bCalcScreen(top, screenTop);
+        const bool bBot = g_Utils.bCalcScreen(bot, screenBot);
+
+        if (bTop && bBot && screenBot[1] < screenTop[1])
+        {
+            const float height = screenBot[1] - screenTop[1];
+            const float width = height * 0.3f;
+
+            g_Drawing.DrawPlayerBox(screenTop[0], screenTop[1], width, height, 255, 170, 0, alpha);
+
+            if (config.esp_name && g_PlayerInfoList[i].name != NULL)
+                g_Drawing.DrawString(ESP, static_cast<int>(screenTop[0]), static_cast<int>(screenTop[1] - 10.0f),
+                                     255, 170, 0, alpha, FONT_CENTER, "%s", g_PlayerInfoList[i].name);
+        }
+        else
+        {
+            float screen[2];
+            float origin3[3] = { origin.x, origin.y, origin.z };
+
+            if (!g_Utils.bCalcScreen(origin3, screen))
+                continue;
+
+            g_Drawing.DrawBox(static_cast<int>(screen[0]), static_cast<int>(screen[1]), 5, 5, 255, 170, 0, alpha);
         }
     }
 }
@@ -494,7 +604,7 @@ void CVisuals::PlayerESP(unsigned int i)
     if (!ent)
         return;
 
-    byte r = 0, g = 0, b = 0;
+    byte r = 255, g = 255, b = 255;
 
     if (!g_Player[i].bFriend)
     {
@@ -502,38 +612,38 @@ void CVisuals::PlayerESP(unsigned int i)
         {
             if (g_Player[i].bVisible)
             {
-                r = config.esp_box_t_vis_r;
-                g = config.esp_box_t_vis_g;
-                b = config.esp_box_t_vis_b;
+                r = esp::Channel(config.esp_box_t_vis_r);
+                g = esp::Channel(config.esp_box_t_vis_g);
+                b = esp::Channel(config.esp_box_t_vis_b);
             }
             else
             {
-                r = config.esp_box_t_invis_r;
-                g = config.esp_box_t_invis_g;
-                b = config.esp_box_t_invis_b;
+                r = esp::Channel(config.esp_box_t_invis_r);
+                g = esp::Channel(config.esp_box_t_invis_g);
+                b = esp::Channel(config.esp_box_t_invis_b);
             }
         }
         else if (g_Player[i].iTeam == CT)
         {
             if (g_Player[i].bVisible)
             {
-                r = config.esp_box_ct_vis_r;
-                g = config.esp_box_ct_vis_g;
-                b = config.esp_box_ct_vis_b;
+                r = esp::Channel(config.esp_box_ct_vis_r);
+                g = esp::Channel(config.esp_box_ct_vis_g);
+                b = esp::Channel(config.esp_box_ct_vis_b);
             }
             else
             {
-                r = config.esp_box_ct_invis_r;
-                g = config.esp_box_ct_invis_g;
-                b = config.esp_box_ct_invis_b;
+                r = esp::Channel(config.esp_box_ct_invis_r);
+                g = esp::Channel(config.esp_box_ct_invis_g);
+                b = esp::Channel(config.esp_box_ct_invis_b);
             }
         }
     }
     else if (g_Player[i].bFriend)
     {
-        r = config.esp_box_friends_r;
-        g = config.esp_box_friends_g;
-        b = config.esp_box_friends_b;
+        r = esp::Channel(config.esp_box_friends_r);
+        g = esp::Channel(config.esp_box_friends_g);
+        b = esp::Channel(config.esp_box_friends_b);
     }
 
     Vector Top = Vector(ent->origin.x, ent->origin.y, ent->origin.z + ent->curstate.mins.z);
@@ -544,7 +654,7 @@ void CVisuals::PlayerESP(unsigned int i)
     bool m_bScreenTop = g_Utils.bCalcScreen(Top, ScreenTop);
     bool m_bScreenBot = g_Utils.bCalcScreen(Bot, ScreenBot);
 
-    if (m_bScreenTop && m_bScreenBot)
+    if (m_bScreenTop && m_bScreenBot && ScreenBot[1] < ScreenTop[1])
     {
         float _h = ScreenBot[1] - ScreenTop[1];
         float box_height = g_Player[i].bDucked ? _h : _h * 0.9f;
@@ -553,13 +663,13 @@ void CVisuals::PlayerESP(unsigned int i)
         if (config.esp_box)
             g_Drawing.DrawPlayerBox(ScreenTop[0], ScreenTop[1], box_width, box_height, r, g, b, 255);
 
-        std::string szWeapon = g_PlayerExtraInfoList[i].szWeaponName;
+        std::string szWeapon(g_PlayerExtraInfoList[i].szWeaponName);
 
-        if (config.esp_weapon > 0 && !szWeapon.empty())
+        if (config.esp_weapon > 0 && !szWeapon.empty() && szWeapon != "null")
         {
             if (config.esp_weapon == 2) //Icon
             {
-                unsigned int y = ScreenBot[1] + (2 - _h);
+                const int y = static_cast<int>(ScreenBot[1] + 2);
 
                 unsigned int texture = 0;
                 unsigned int w = 0;
@@ -621,10 +731,10 @@ void CVisuals::PlayerESP(unsigned int i)
 
                 if (texture && w && h)
                 {
-                    unsigned int x0 = ScreenTop[0] - (w / 2);
-                    unsigned int y0 = y;
-                    unsigned int x1 = ScreenTop[0] + (w / 2);
-                    unsigned int y1 = y0 + h;
+                    const int x0 = static_cast<int>(ScreenTop[0]) - static_cast<int>(w / 2);
+                    const int y0 = y;
+                    const int x1 = static_cast<int>(ScreenTop[0]) + static_cast<int>(w / 2);
+                    const int y1 = y0 + static_cast<int>(h);
 
                     g_Drawing.DrawTexture(texture, x0, y0, x1, y1, config.esp_weapon_r, config.esp_weapon_g, config.esp_weapon_b, 255);
                 }
@@ -632,7 +742,7 @@ void CVisuals::PlayerESP(unsigned int i)
             }
             else {
             default_draw_weapon:
-                unsigned int y = ScreenBot[1] + (8 - _h);
+                const int y = static_cast<int>(ScreenBot[1] + 8.0f - _h);
 
                 g_Drawing.DrawString(ESP, ScreenTop[0], y, 255, 255, 255, 255, FONT_CENTER, "%s", szWeapon.c_str());
             }
@@ -640,139 +750,102 @@ void CVisuals::PlayerESP(unsigned int i)
 
         if (config.esp_distance)
         {
-            unsigned int y = ScreenBot[1] + (-8 - _h);
+            const int y = static_cast<int>(ScreenBot[1] - 8.0f - _h);
 
             g_Drawing.DrawString(ESP, ScreenTop[0], y, 255, 255, 255, config.esp_alpha, FONT_CENTER, "%.f", g_Player[i].flDist);
         }
 
         if (config.esp_name && g_PlayerInfoList[i].name != NULL)
         {
-            unsigned int y = box_height - 8 + ScreenTop[1];
+            const int y = static_cast<int>(ScreenTop[1] - 8.0f);
 
             g_Drawing.DrawString(ESP, ScreenTop[0], y, 255, 255, 255, config.esp_alpha, FONT_CENTER, "%s", g_PlayerInfoList[i].name);
         }
 
-        static unsigned int indent = 4;
+        static const int indent = 4;
 
         if (config.esp_flags)
         {
-            unsigned int seq = Cstrike_SequenceInfo[ent->curstate.sequence];
+            unsigned int seq = GetSequenceInfo(ent->curstate.sequence);
 
-            unsigned int y = 4;
+            int y = 4;
 
             if (config.esp_shots_fired) {
-                g_Drawing.DrawString(ESP, ScreenTop[0] - box_width + indent, box_height + y + ScreenTop[1], 255, 255, 255, config.esp_alpha, FONT_LEFT, "%i", g_Player[i].iShotsFired);
+                g_Drawing.DrawString(ESP, static_cast<int>(ScreenTop[0] - box_width + indent), static_cast<int>(box_height + y + ScreenTop[1]), 255, 255, 255, config.esp_alpha, FONT_LEFT, "%i", g_Player[i].iShotsFired);
                 y += 12;
             }
 
             if (seq == SEQUENCE_RELOAD) {
-                g_Drawing.DrawString(ESP, ScreenTop[0] - box_width + indent, box_height + y + ScreenTop[1], 255, 255, 255, config.esp_alpha, FONT_LEFT, "R");
+                g_Drawing.DrawString(ESP, static_cast<int>(ScreenTop[0] - box_width + indent), static_cast<int>(box_height + y + ScreenTop[1]), 255, 255, 255, config.esp_alpha, FONT_LEFT, "R");
                 y += 12;
             }
             else if (seq == SEQUENCE_ARM_C4) {
-                g_Drawing.DrawString(ESP, ScreenTop[0] - box_width + indent, box_height + y + ScreenTop[1], 255, 255, 255, config.esp_alpha, FONT_LEFT, "P");
+                g_Drawing.DrawString(ESP, static_cast<int>(ScreenTop[0] - box_width + indent), static_cast<int>(box_height + y + ScreenTop[1]), 255, 255, 255, config.esp_alpha, FONT_LEFT, "P");
                 y += 12;
             }
 
             if (g_Player[i].bDucked)
             {
-                g_Drawing.DrawString(ESP, ScreenTop[0] - box_width + indent, box_height + y + ScreenTop[1], 255, 255, 255, config.esp_alpha, FONT_LEFT, "D");
+                g_Drawing.DrawString(ESP, static_cast<int>(ScreenTop[0] - box_width + indent), static_cast<int>(box_height + y + ScreenTop[1]), 255, 255, 255, config.esp_alpha, FONT_LEFT, "D");
                 y += 12;
             }
 
             if (config.debug) {
-                g_Drawing.DrawString(ESP, ScreenTop[0] - box_width + indent, box_height + y + ScreenTop[1], 255, 255, 255, config.esp_alpha, FONT_LEFT, "P: %.3f", g_Player[i].vAngles[0]);
+                g_Drawing.DrawString(ESP, static_cast<int>(ScreenTop[0] - box_width + indent), static_cast<int>(box_height + y + ScreenTop[1]), 255, 255, 255, config.esp_alpha, FONT_LEFT, "P: %.3f", g_Player[i].vAngles[0]);
                 y += 12;
 
-                g_Drawing.DrawString(ESP, ScreenTop[0] - box_width + indent, box_height + y + ScreenTop[1], 255, 255, 255, config.esp_alpha, FONT_LEFT, "Y: %.3f", g_Player[i].vAngles[1]);
+                g_Drawing.DrawString(ESP, static_cast<int>(ScreenTop[0] - box_width + indent), static_cast<int>(box_height + y + ScreenTop[1]), 255, 255, 255, config.esp_alpha, FONT_LEFT, "Y: %.3f", g_Player[i].vAngles[1]);
                 y += 12;
             }
         }
         else {
             if (config.esp_shots_fired) {
-                g_Drawing.DrawString(ESP, ScreenTop[0] - box_width + indent, box_height + 4 + ScreenTop[1], 255, 255, 255, config.esp_alpha, FONT_LEFT, "%i", g_Player[i].iShotsFired);
+                g_Drawing.DrawString(ESP, static_cast<int>(ScreenTop[0] - box_width + indent), box_height + 4 + ScreenTop[1], 255, 255, 255, config.esp_alpha, FONT_LEFT, "%i", g_Player[i].iShotsFired);
             }
         }
 
-        if (config.esp_hitboxes)
-        {
-            float flScreenHead[2], flScreenHead2[2];
-
-            g_Utils.bCalcScreen(g_PlayerExtraInfoList[i].vHitboxPoints[11][0], flScreenHead);
-            g_Utils.bCalcScreen(g_PlayerExtraInfoList[i].vHitboxPoints[11][2], flScreenHead2);
-            g_Drawing.DrawLine(flScreenHead[0], flScreenHead[1], flScreenHead2[0], flScreenHead2[1], 0, 255, 0, 255);
-            g_Utils.bCalcScreen(g_PlayerExtraInfoList[i].vHitboxPoints[11][0], flScreenHead);
-            g_Utils.bCalcScreen(g_PlayerExtraInfoList[i].vHitboxPoints[11][3], flScreenHead2);
-            g_Drawing.DrawLine(flScreenHead[0], flScreenHead[1], flScreenHead2[0], flScreenHead2[1], 0, 255, 0, 255);
-            g_Utils.bCalcScreen(g_PlayerExtraInfoList[i].vHitboxPoints[11][0], flScreenHead);
-            g_Utils.bCalcScreen(g_PlayerExtraInfoList[i].vHitboxPoints[11][4], flScreenHead2);
-            g_Drawing.DrawLine(flScreenHead[0], flScreenHead[1], flScreenHead2[0], flScreenHead2[1], 0, 255, 0, 255);
-
-            g_Utils.bCalcScreen(g_PlayerExtraInfoList[i].vHitboxPoints[11][6], flScreenHead);
-            g_Utils.bCalcScreen(g_PlayerExtraInfoList[i].vHitboxPoints[11][1], flScreenHead2);
-            g_Drawing.DrawLine(flScreenHead[0], flScreenHead[1], flScreenHead2[0], flScreenHead2[1], 0, 255, 0, 255);
-            g_Utils.bCalcScreen(g_PlayerExtraInfoList[i].vHitboxPoints[11][6], flScreenHead);
-            g_Utils.bCalcScreen(g_PlayerExtraInfoList[i].vHitboxPoints[11][2], flScreenHead2);
-            g_Drawing.DrawLine(flScreenHead[0], flScreenHead[1], flScreenHead2[0], flScreenHead2[1], 0, 255, 0, 255);
-            g_Utils.bCalcScreen(g_PlayerExtraInfoList[i].vHitboxPoints[11][6], flScreenHead);
-            g_Utils.bCalcScreen(g_PlayerExtraInfoList[i].vHitboxPoints[11][4], flScreenHead2);
-            g_Drawing.DrawLine(flScreenHead[0], flScreenHead[1], flScreenHead2[0], flScreenHead2[1], 0, 255, 0, 255);
-
-            g_Utils.bCalcScreen(g_PlayerExtraInfoList[i].vHitboxPoints[11][5], flScreenHead);
-            g_Utils.bCalcScreen(g_PlayerExtraInfoList[i].vHitboxPoints[11][1], flScreenHead2);
-            g_Drawing.DrawLine(flScreenHead[0], flScreenHead[1], flScreenHead2[0], flScreenHead2[1], 0, 255, 0, 255);
-            g_Utils.bCalcScreen(g_PlayerExtraInfoList[i].vHitboxPoints[11][5], flScreenHead);
-            g_Utils.bCalcScreen(g_PlayerExtraInfoList[i].vHitboxPoints[11][3], flScreenHead2);
-            g_Drawing.DrawLine(flScreenHead[0], flScreenHead[1], flScreenHead2[0], flScreenHead2[1], 0, 255, 0, 255);
-            g_Utils.bCalcScreen(g_PlayerExtraInfoList[i].vHitboxPoints[11][5], flScreenHead);
-            g_Utils.bCalcScreen(g_PlayerExtraInfoList[i].vHitboxPoints[11][4], flScreenHead2);
-            g_Drawing.DrawLine(flScreenHead[0], flScreenHead[1], flScreenHead2[0], flScreenHead2[1], 0, 255, 0, 255);
-
-            g_Utils.bCalcScreen(g_PlayerExtraInfoList[i].vHitboxPoints[11][7], flScreenHead);
-            g_Utils.bCalcScreen(g_PlayerExtraInfoList[i].vHitboxPoints[11][1], flScreenHead2);
-            g_Drawing.DrawLine(flScreenHead[0], flScreenHead[1], flScreenHead2[0], flScreenHead2[1], 0, 255, 0, 255);
-            g_Utils.bCalcScreen(g_PlayerExtraInfoList[i].vHitboxPoints[11][7], flScreenHead);
-            g_Utils.bCalcScreen(g_PlayerExtraInfoList[i].vHitboxPoints[11][2], flScreenHead2);
-            g_Drawing.DrawLine(flScreenHead[0], flScreenHead[1], flScreenHead2[0], flScreenHead2[1], 0, 255, 0, 255);
-            g_Utils.bCalcScreen(g_PlayerExtraInfoList[i].vHitboxPoints[11][7], flScreenHead);
-            g_Utils.bCalcScreen(g_PlayerExtraInfoList[i].vHitboxPoints[11][3], flScreenHead2);
-            g_Drawing.DrawLine(flScreenHead[0], flScreenHead[1], flScreenHead2[0], flScreenHead2[1], 0, 255, 0, 255);
-
-            for (unsigned int x = 0; x < 21; x++)
-            {
-                float ft1[2];
-
-                if (g_Utils.bCalcScreen(g_PlayerExtraInfoList[i].vHitbox[x], ft1))
-                {
-                    g_Drawing.DrawString(ESP, ft1[0], ft1[1], 0, 255, 0, config.esp_alpha, FONT_CENTER, "%i", x);
+        if (config.esp_hitboxes) {
+            const auto& extra = g_PlayerExtraInfoList[i];
+            const int count = std::min(extra.hitboxCount, 21);
+            static const unsigned char edges[][2] = {
+                {0,2},{0,3},{0,4},{6,1},{6,2},{6,4},
+                {5,1},{5,3},{5,4},{7,1},{7,2},{7,3}
+            };
+            for (int hitbox = 0; hitbox < count; ++hitbox) {
+                float screen[8][2]{};
+                bool visible[8]{};
+                for (int point = 0; point < 8; ++point)
+                    visible[point] = g_Utils.bCalcScreen(const_cast<float*>(static_cast<const float*>(extra.vHitboxPoints[hitbox][point])), screen[point]);
+                for (const auto& edge : edges) {
+                    const float* first = screen[edge[0]];
+                    const float* second = screen[edge[1]];
+                    if (visible[edge[0]] && visible[edge[1]] &&
+                        esp::HitboxEdge(first, second, g_Screen.iWidth, g_Screen.iHeight))
+                        g_Drawing.DrawLine(first[0], first[1], second[0], second[1], 0, 255, 0, 255);
                 }
+                if (visible[0] && screen[0][0] >= 0 && screen[0][0] <= g_Screen.iWidth &&
+                    screen[0][1] >= 0 && screen[0][1] <= g_Screen.iHeight)
+                    g_Drawing.DrawString(ESP, screen[0][0], screen[0][1], 0, 255, 0,
+                                         config.esp_alpha, FONT_CENTER, "%i", hitbox);
             }
         }
-
-        if (config.esp_health && !config.hide_from_obs)
-        {
-            float health_width = box_width - 5;
-
-            unsigned int hp = g_Player[i].iHealth;
-
-            if (hp < 0)
-                hp = 0;
-            else if (hp > 100)
-                hp = 100;
-
-            byte Red = 255 - (hp * 2.55);
-            byte Green = hp * 2.55;
-
-            float health_height = (box_height / 100) * hp;
-
-            g_Drawing.DrawRect((ScreenTop[0] + health_width), ScreenTop[1], 1, health_height, Red, Green, 0, 255);
-
-            g_Drawing.DrawOutlinedRect((ScreenTop[0] + health_width) - 1, ScreenTop[1], 3, box_height, 0, 0, 0, 255);
+        if (config.esp_health && !config.hide_from_obs && config.esp_box) {
+            const float healthWidth = -box_width - 5.0f;
+            const int hp = esp::Health(g_Player[i].iHealth);
+            const byte red = static_cast<byte>(255 - static_cast<int>(hp * 2.55f));
+            const byte green = static_cast<byte>(static_cast<int>(hp * 2.55f));
+            const float healthHeight = box_height * hp / 100.0f;
+            g_Drawing.DrawRect(static_cast<int>(ScreenTop[0] + healthWidth),
+                               static_cast<int>(ScreenTop[1] + box_height - healthHeight),
+                               1, static_cast<int>(healthHeight), red, green, 0, 255);
+            g_Drawing.DrawOutlinedRect(static_cast<int>(ScreenTop[0] + healthWidth - 1),
+                                       static_cast<int>(ScreenTop[1]), 3,
+                                       static_cast<int>(box_height), 0, 0, 0, 255);
         }
     }
     else if (!m_bScreenTop && !m_bScreenBot)
     {
-        byte a = (255 / HISTORY_MAX) * ent->current_position;
+        byte a = static_cast<byte>(std::max(0, std::min(255, (255 / HISTORY_MAX) * static_cast<int>(ent->current_position))));
         ScreenESP(i, r, g, b, a);
     }
 }
@@ -794,6 +867,8 @@ void CVisuals::Debug()
         y += 15;
         g_Drawing.DrawString(ESP, g_Screen.iWidth / 100, (g_Screen.iHeight / 100) + y, 255, 255, 255, config.esp_alpha, FONT_LEFT, "m_flBombRadius: %.3f", g_MapInfo.m_flBombRadius);
         y += 15;
+        g_Drawing.DrawString(ESP, g_Screen.iWidth / 100, (g_Screen.iHeight / 100) + y, 255, 255, 255, config.esp_alpha, FONT_LEFT, "trigger target: %i frac: %.2f", g_AimBot.m_iTriggerTarget, g_AimBot.m_flTriggerTraceFraction);
+        y += 15;
     }
 }
 
@@ -811,59 +886,36 @@ void FindPoint(float *point, int screenwidth, int screenheight, int degrees)
 
 bool WorldToScreen(float *vOrigin, float *vScreen, bool &behind)
 {
-    qboolean st = g_Engine.pTriAPI->WorldToScreen(vOrigin, vScreen);
-
-    if (st)
-        behind = true;
-    else
-        behind = false;
-
-    float x = g_Screen.iWidth / 2 + 0.5 * vScreen[0] * g_Screen.iWidth + 0.5;
-    float y = g_Screen.iHeight / 2 - 0.5 * vScreen[1] * g_Screen.iHeight + 0.5;
-
-    vScreen[0] = x;
-    vScreen[1] = y;
-
-    if (vScreen[0] > g_Screen.iHeight || vScreen[0] < 0 || vScreen[1] > g_Screen.iWidth || vScreen[1] < 0 || st)
-    {
-        FindPoint(vScreen, g_Screen.iWidth, g_Screen.iHeight, g_Screen.iHeight / 2);
-
+    behind = false;
+    if (!vOrigin || !vScreen || !g_Engine.pTriAPI || g_Screen.iWidth <= 0 || g_Screen.iHeight <= 0)
         return false;
-    }
-
+    float projected[3]{};
+    behind = g_Engine.pTriAPI->WorldToScreen(vOrigin, projected) != 0;
+    const bool visible = esp::Project(projected[0], projected[1], behind,
+                                      g_Screen.iWidth, g_Screen.iHeight, vScreen);
+    if (!visible)
+        return esp::ClampToEdge(vScreen, g_Screen.iWidth, g_Screen.iHeight, behind);
     return true;
 }
-
 void CVisuals::ScreenESP(unsigned int i, byte r, byte g, byte b, byte a)
 {
-    if (!config.esp_screen || !g_Local.bAlive)
+    if (!config.esp_screen || !g_Local.bAlive || i < 1 || i > MAX_CLIENTS ||
+        !g_Player[i].bUpdated || !g_Player[i].bAlive)
         return;
 
-    float vecBottom[2], vecTop[2];
-
-    bool behind, behind2;
-
-    cl_entity_s *ent = g_Engine.GetEntityByIndex(i);
-
-    if (!ent)
-        return;
-
-    WorldToScreen(ent->origin + Vector(0, 0, 32), vecTop, behind);
-    WorldToScreen(ent->origin, vecBottom, behind2);
-
-    if (behind) {
-        vecTop[0] = g_Screen.iWidth - vecTop[0];
-        vecTop[1] = g_Screen.iHeight - vecTop[1];
-    }
-
-    if (behind2) {
-        vecBottom[0] = g_Screen.iWidth - vecBottom[0];
-        vecBottom[1] = g_Screen.iHeight - vecBottom[1];
-    }
-
-    g_Drawing.DrawLine(vecTop[0], vecTop[1], vecBottom[0], vecBottom[1], r, g, b, a);
+    cl_entity_s* ent = g_Engine.GetEntityByIndex(i);
+    if (!ent) return;
+    Vector top = ent->origin;
+    top.z += ent->curstate.maxs.z;
+    float screenTop[2]{}, screenBottom[2]{};
+    bool behindTop = false, behindBottom = false;
+    const bool topVisible = WorldToScreen(top, screenTop, behindTop);
+    const bool bottomVisible = WorldToScreen(ent->origin, screenBottom, behindBottom);
+    if (!esp::HitboxEdge(screenTop, screenBottom, g_Screen.iWidth, g_Screen.iHeight)) return;
+    if (!topVisible && !bottomVisible && !behindTop && !behindBottom) return;
+    g_Drawing.DrawLine(static_cast<int>(screenTop[0]), static_cast<int>(screenTop[1]),
+                       static_cast<int>(screenBottom[0]), static_cast<int>(screenBottom[1]), r, g, b, a);
 }
-
 bool UTIL_EntityInSphere(cl_entity_s *ent, Vector center, float radius)
 {
     float distance;
@@ -1050,19 +1102,19 @@ void CVisuals::DrawFake(int PlayerID, int EntityID)
 
         if (!g_Utils.bPathFree(g_Local.vEye, g_Entities[EntityID].vOrigin))
         {
-            byte r = 0, g = 0, b = 0;
+            byte r = 255, g = 255, b = 255;
 
             if (g_Player[PlayerID].iTeam == TERRORIST)
             {
-                r = config.esp_box_t_invis_r;
-                g = config.esp_box_t_invis_g;
-                b = config.esp_box_t_invis_b;
+                r = esp::Channel(config.esp_box_t_invis_r);
+                g = esp::Channel(config.esp_box_t_invis_g);
+                b = esp::Channel(config.esp_box_t_invis_b);
             }
             else if (g_Player[PlayerID].iTeam == CT)
             {
-                r = config.esp_box_ct_invis_r;
-                g = config.esp_box_ct_invis_g;
-                b = config.esp_box_ct_invis_b;
+                r = esp::Channel(config.esp_box_ct_invis_r);
+                g = esp::Channel(config.esp_box_ct_invis_g);
+                b = esp::Channel(config.esp_box_ct_invis_b);
             }
 
             Vector Top = Vector(g_Entities[EntityID].vOrigin.x, g_Entities[EntityID].vOrigin.y, g_Entities[EntityID].vOrigin.z - 36);
@@ -1073,7 +1125,7 @@ void CVisuals::DrawFake(int PlayerID, int EntityID)
             bool m_bScreenTop = g_Utils.bCalcScreen(Top, ScreenTop);
             bool m_bScreenBot = g_Utils.bCalcScreen(Bot, ScreenBot);
 
-            if (m_bScreenTop && m_bScreenBot)
+            if (m_bScreenTop && m_bScreenBot && ScreenBot[1] < ScreenTop[1])
             {
                 float _h = ScreenBot[1] - ScreenTop[1];
                 float box_height = _h * 0.9f;
@@ -1212,7 +1264,7 @@ void CVisuals::DrawEntities()
                                 unsigned int x0 = flScreen[0] - (w / 2);
                                 unsigned int y0 = flScreen[1];
                                 unsigned int x1 = flScreen[0] + (w / 2);
-                                unsigned int y1 = y0 + h;
+                                const int y1 = y0 + static_cast<int>(h);
 
                                 g_Drawing.DrawTexture(texture, x0, y0, x1, y1, config.esp_world_weapon_r, config.esp_world_weapon_g, config.esp_world_weapon_b, 255);
                             }

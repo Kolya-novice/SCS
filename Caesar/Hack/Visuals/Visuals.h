@@ -15,6 +15,7 @@ private:
 	void DrawEntities();
 	void DrawFake(int PlayerID, int EntityID);
 	void DrawHistory(int i);
+	void DrawSoundTracker();
 
 	CImageTexture wpn_p228;
 	CImageTexture wpn_scout;

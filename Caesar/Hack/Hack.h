@@ -12,6 +12,7 @@
 #include "Removals\NoSpread\NoSpread.h"
 #include "Removals\NoRecoil\NoRecoil.h"
 #include "Removals\NoFlash\NoFlash.h"
+#include "Removals\RCS\RCS.h"
 #include "Aimbot\Aimbot.h"
 #include "Systems\Systems.h"
 

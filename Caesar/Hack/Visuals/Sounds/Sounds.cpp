@@ -314,7 +314,13 @@ void PreS_DynamicSound(int entid, DWORD entchannel, char *szSoundFile, float *fO
 {
 	cl_entity_s *ent = g_Engine.GetEntityByIndex(entid);
 
-	if (ent && !ent->curstate.origin.IsZero() && (ent->curstate.origin[0] != fOrigin[0] || ent->curstate.origin[1] != fOrigin[1] || ent->curstate.origin[2] != fOrigin[2]))
+	// A wallhack blocker stops sending entity states for hidden players, so the
+	// client copy of the entity origin becomes stale.  The sound packet still
+	// carries the real origin - keep it instead of replacing it with the stale
+	// entity data.
+	const bool bFreshEntity = ent && (!ent->player || (entid > 0 && entid <= MAX_CLIENTS && g_Player[entid].bUpdated));
+
+	if (bFreshEntity && !ent->curstate.origin.IsZero() && (ent->curstate.origin[0] != fOrigin[0] || ent->curstate.origin[1] != fOrigin[1] || ent->curstate.origin[2] != fOrigin[2]))
 	{
 		//g_Engine.Con_Printf("%f %f %f | %f %f %f\n", fOrigin[0], fOrigin[1], fOrigin[2], ent->curstate.origin[0], ent->curstate.origin[1], ent->curstate.origin[2]);
 		fOrigin = ent->curstate.origin;

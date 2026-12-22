@@ -1,4 +1,5 @@
 #include "ValveSDK\common\interface.h"
+#include <string>
 #include "ValveSDK\common\wrect.h"
 #include "ValveSDK\common\cl_dll.h"
 #include "ValveSDK\engine\cdll_int.h"
@@ -32,7 +33,9 @@
 
 #include <gl\GL.h>
 
+#ifdef _MSC_VER
 #pragma comment(lib, "OpenGL32.lib")
+#endif
 //#pragma comment(lib, "vgui.lib")
 
 typedef float TransformMatrix[MAXSTUDIOBONES][3][4];
@@ -189,7 +192,7 @@ typedef struct
 {
 	Vector origin;
 
-	char *name;
+	std::string name;
 
 	DWORD timestamp;
 
@@ -233,7 +236,8 @@ struct info_map_parameters
 
 struct player_extra_info_t
 {
-	char *szWeaponName;
+	char szWeaponName[64];
+	int hitboxCount;
 
 	Vector vHitbox[21];
 	Vector vHitboxMin[21];

@@ -16,7 +16,7 @@ void ComputeMove(int id, float forwardmove, float sidemove)
 
 	if (flSpeed > 0 && ent)
 	{
-		QAngle QAngles = ent->angles;
+		QAngle QAngles(ent->angles);
 
 		Vector vecVelocityRotated;
 		vecVelocityRotated.VectorRotate(vecVelocity, QAngles);

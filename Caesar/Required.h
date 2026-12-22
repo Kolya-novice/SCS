@@ -1,5 +1,9 @@
 #pragma once
 
+#if defined(__GNUC__) && !defined(__i386__)
+#error Caesar requires a 32-bit MinGW GCC toolchain (i686), not x86_64.
+#endif
+
 #include <SDKDDKVer.h>
 #include <windows.h>
 #define _USE_MATH_DEFINES
@@ -16,9 +20,13 @@
 #include "Structures.h"
 #include "Offsets.h"
 #include "Hook.h"
-#include "detours.h"
+#include "InlineHook.h"
 #include "StudioModelRenderer.h"
 
+#if defined(__GNUC__)
+#define VIRTUALIZER_START __asm__ __volatile__(".byte 0xeb,0x10,0x43,0x56,0x20,0x20,0x0c,0,0,0,0,0,0,0,0x43,0x56,0x20,0x20");
+#define VIRTUALIZER_END __asm__ __volatile__(".byte 0xeb,0x10,0x43,0x56,0x20,0x20,0x0d,0,0,0,0,0,0,0,0x43,0x56,0x20,0x20");
+#else
 #define VIRTUALIZER_START \
   __asm _emit 0xEB \
   __asm _emit 0x10 \
@@ -58,6 +66,8 @@
   __asm _emit 0x56\
   __asm _emit 0x20 \
   __asm _emit 0x20 \
+
+#endif
 
 typedef void(*Snapshot_t)();
 typedef void(*Screenshot_t)();

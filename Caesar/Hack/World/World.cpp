@@ -1,5 +1,6 @@
-#include "../../Required.h"
+﻿#include "../../Required.h"
 #include "../../Config.h"
+#include "../Visuals/EspMath.h"
 
 extern Config config;
 CWorld World;
@@ -21,60 +22,44 @@ void MyVectorTransform(Vector in1, float in2[3][4], float *out, int xyz, float m
 
 void CWorld::GetHitboxes(struct cl_entity_s *ent)
 {
-	if (g_Utils.IsPlayer(ent) && ent->index != g_Local.iIndex) 
-	{
-		Vector vBBMin, vBBMax, vTransform, vMultiPoint;
-
-		model_t *pModel = g_Studio.SetupPlayerModel(ent->index);
-
-		if (pModel == NULL)
-			return;
-
-		studiohdr_t *pStudioHeader = (studiohdr_t*)g_Studio.Mod_Extradata(pModel);
-		TransformMatrix *pBoneMatrix = (TransformMatrix*)g_Studio.StudioGetBoneTransform();
-		mstudiobbox_t *pHitbox = (mstudiobbox_t*)((byte*)pStudioHeader + pStudioHeader->hitboxindex);
-
-		g_Local.iMaxHitboxes = pStudioHeader->numhitboxes - 1;
-
-		for (unsigned int i = 0; i < pStudioHeader->numhitboxes; i++)
-		{
-			VectorTransform(pHitbox[i].bbmin, (*pBoneMatrix)[pHitbox[i].bone], vBBMin);
-			VectorTransform(pHitbox[i].bbmax, (*pBoneMatrix)[pHitbox[i].bone], vBBMax);
-
-			g_PlayerExtraInfoList[ent->index].vHitboxMin[i] = vBBMin;
-			g_PlayerExtraInfoList[ent->index].vHitboxMax[i] = vBBMax;
-			g_PlayerExtraInfoList[ent->index].vHitbox[i] = (vBBMax + vBBMin) * 0.5f + g_Player[ent->index].vVelocity * g_Player[ent->index].flFrametime;
-
-			g_PlayerExtraInfoList[ent->index].fHitboxFOV[i] = g_Local.vForward.AngleBetween(g_PlayerExtraInfoList[ent->index].vHitbox[i] - g_Local.vEye);
-
-			g_PlayerExtraInfoList[ent->index].vHitboxPoints[i][0] = vBBMax + g_Player[ent->index].vVelocity * g_Player[ent->index].flFrametime;
-			g_PlayerExtraInfoList[ent->index].vHitboxPoints[i][1] = vBBMin + g_Player[ent->index].vVelocity * g_Player[ent->index].flFrametime;
-
-			vMultiPoint[0] = pHitbox[i].bbmin[0] / pHitbox[i].bbmax[0];
-			vMultiPoint[1] = pHitbox[i].bbmin[1] / pHitbox[i].bbmax[1];
-			vMultiPoint[2] = pHitbox[i].bbmin[2] / pHitbox[i].bbmax[2];
-
-			MyVectorTransform(pHitbox[i].bbmax, (*pBoneMatrix)[pHitbox[i].bone], vTransform, 0, vMultiPoint[0]);
-			g_PlayerExtraInfoList[ent->index].vHitboxPoints[i][2] = vTransform + g_Player[ent->index].vVelocity * g_Player[ent->index].flFrametime;
-			MyVectorTransform(pHitbox[i].bbmax, (*pBoneMatrix)[pHitbox[i].bone], vTransform, 1, vMultiPoint[1]);
-			g_PlayerExtraInfoList[ent->index].vHitboxPoints[i][3] = vTransform + g_Player[ent->index].vVelocity * g_Player[ent->index].flFrametime;
-			MyVectorTransform(pHitbox[i].bbmax, (*pBoneMatrix)[pHitbox[i].bone], vTransform, 2, vMultiPoint[2]);
-			g_PlayerExtraInfoList[ent->index].vHitboxPoints[i][4] = vTransform + g_Player[ent->index].vVelocity * g_Player[ent->index].flFrametime;
-
-			vMultiPoint[0] = pHitbox[i].bbmax[0] / pHitbox[i].bbmin[0];
-			vMultiPoint[1] = pHitbox[i].bbmax[1] / pHitbox[i].bbmin[1];
-			vMultiPoint[2] = pHitbox[i].bbmax[2] / pHitbox[i].bbmin[2];
-
-			MyVectorTransform(pHitbox[i].bbmin, (*pBoneMatrix)[pHitbox[i].bone], vTransform, 0, vMultiPoint[0]);
-			g_PlayerExtraInfoList[ent->index].vHitboxPoints[i][5] = vTransform + g_Player[ent->index].vVelocity * g_Player[ent->index].flFrametime;
-			MyVectorTransform(pHitbox[i].bbmin, (*pBoneMatrix)[pHitbox[i].bone], vTransform, 1, vMultiPoint[1]);
-			g_PlayerExtraInfoList[ent->index].vHitboxPoints[i][6] = vTransform + g_Player[ent->index].vVelocity * g_Player[ent->index].flFrametime;
-			MyVectorTransform(pHitbox[i].bbmin, (*pBoneMatrix)[pHitbox[i].bone], vTransform, 2, vMultiPoint[2]);
-			g_PlayerExtraInfoList[ent->index].vHitboxPoints[i][7] = vTransform + g_Player[ent->index].vVelocity * g_Player[ent->index].flFrametime;
-
-			
-		}
-	}
+    if (!g_Utils.IsPlayer(ent) || ent->index == g_Local.iIndex) return;
+    auto& extra = g_PlayerExtraInfoList[ent->index];
+    extra.hitboxCount = 0;
+    model_t* model = g_Studio.SetupPlayerModel(ent->index);
+    if (!model) return;
+    auto* header = static_cast<studiohdr_t*>(g_Studio.Mod_Extradata(model));
+    auto* bones = reinterpret_cast<TransformMatrix*>(g_Studio.StudioGetBoneTransform());
+    g_Local.iMaxHitboxes = 0;
+    if (!header || !bones || header->numbones <= 0 || header->numbones > MAXSTUDIOBONES ||
+        header->numhitboxes <= 0 || header->hitboxindex <= 0) return;
+    const int count = std::min(header->numhitboxes, 21);
+    const auto* hitboxes = reinterpret_cast<const mstudiobbox_t*>(reinterpret_cast<const byte*>(header) + header->hitboxindex);
+    const Vector prediction = g_Player[ent->index].vVelocity * g_Player[ent->index].flFrametime;
+    // Keep the existing point order used by aiming and visibility checks.
+    static const int corners[8] = {7, 0, 3, 5, 6, 1, 2, 4};
+    for (int i = 0; i < count; ++i) {
+        const auto& hitbox = hitboxes[i];
+        if (hitbox.bone < 0 || hitbox.bone >= header->numbones || hitbox.bone >= MAXSTUDIOBONES) {
+            extra.hitboxCount = 0;
+            g_Local.iMaxHitboxes = 0;
+            return;
+        }
+        for (int p = 0; p < 8; ++p) {
+            Vector local((corners[p] & 1) ? hitbox.bbmax.x : hitbox.bbmin.x,
+                         (corners[p] & 2) ? hitbox.bbmax.y : hitbox.bbmin.y,
+                         (corners[p] & 4) ? hitbox.bbmax.z : hitbox.bbmin.z);
+            Vector transformed;
+            VectorTransform(local, (*bones)[hitbox.bone], transformed);
+            extra.vHitboxPoints[i][p] = transformed + prediction;
+        }
+        Vector bbmin(hitbox.bbmin), bbmax(hitbox.bbmax);
+        VectorTransform(bbmin, (*bones)[hitbox.bone], extra.vHitboxMin[i]);
+        VectorTransform(bbmax, (*bones)[hitbox.bone], extra.vHitboxMax[i]);
+        extra.vHitbox[i] = (extra.vHitboxMin[i] + extra.vHitboxMax[i]) * 0.5f;
+        extra.fHitboxFOV[i] = g_Local.vForward.AngleBetween(extra.vHitbox[i] - g_Local.vEye);
+    }
+    extra.hitboxCount = count;
+    g_Local.iMaxHitboxes = count - 1;
 }
 
 void CWorld::UpdateLocalPlayer(float frametime, struct usercmd_s *cmd)
@@ -168,15 +153,10 @@ void CWorld::UpdateEntities()
 		g_Entities[i].iResolvedIndex = 0;
 		g_Entities[i].bUpdated = true;
 
-		if (ent->model && ent->model->name)
-		{
-			g_Entities[i].szModelName = new char[strlen(ent->model->name) + 1];
-			strcpy(g_Entities[i].szModelName, ent->model->name);
-		}
-		else
-			g_Entities[i].szModelName = "null";
+        std::snprintf(g_Entities[i].szModelName, sizeof(g_Entities[i].szModelName), "%s",
+                      ent->model ? ent->model->name : "");
 
-		if (strstr(g_Entities[i].szModelName, "/w_"))
+        if (strstr(g_Entities[i].szModelName, "/w_"))
 			g_Entities[i].bIsWeapon = true;
 		/*se if (strstr(g_Entities[i].szModelName, "models/player.mdl") && ent->curstate.effects & EF_NODRAW && ent->curstate.movetype == MOVETYPE_FLYMISSILE && ent->curstate.owner > 0 && ent->curstate.owner <= g_Engine.GetMaxClients())
 		{
@@ -195,10 +175,10 @@ void CWorld::UpdateEntities()
 			{
 				m_ResolvedEntities[g_Local.iIndex] = g_Entities[i].iIndex;
 
-				for (unsigned int x = g_Local.iIndex + 1; x <= g_Engine.GetMaxClients(); x++)
+				for (unsigned int x = g_Local.iIndex + 1; x <= static_cast<unsigned int>(std::min(g_Engine.GetMaxClients(), MAX_CLIENTS)); x++)
 					m_ResolvedEntities[x] = g_Entities[i].iIndex + (x - g_Local.iIndex);
 
-				for (unsigned int x = g_Local.iIndex - 1; x > 0; x--)
+				for (unsigned int x = static_cast<unsigned int>(g_Local.iIndex - 1); x > 0; x--)
 					m_ResolvedEntities[x] = g_Entities[i].iIndex + (x - g_Local.iIndex);
 
 				m_flBestDist = diff;
@@ -213,7 +193,7 @@ void CWorld::UpdateEntities()
 		unsigned int m_iVictims = 0;
 		unsigned int m_iDeadVictims = 1;
 
-		for (int i = 1; i <= g_Engine.GetMaxClients(); i++)
+		for (int i = 1; i <= std::min(g_Engine.GetMaxClients(), MAX_CLIENTS); i++)
 		{
 			if (i == g_Local.iIndex)
 				continue;
@@ -229,7 +209,7 @@ void CWorld::UpdateEntities()
 
 		if (m_iVictims > 0) 
 		{
-			for (int i = 1; i <= g_Engine.GetMaxClients(); i++)
+			for (int i = 1; i <= std::min(g_Engine.GetMaxClients(), MAX_CLIENTS); i++)
 			{
 				if (i == g_Local.iIndex)
 					continue;
@@ -248,7 +228,7 @@ void CWorld::UpdateEntities()
 		if (m_iVictims > 0 && m_iDeadVictims >= m_iVictims)
 			m_bAllDead = true;
 
-		for (int i = 1; i <= g_Engine.GetMaxClients(); i++)
+		for (int i = 1; i <= std::min(g_Engine.GetMaxClients(), MAX_CLIENTS); i++)
 		{
 			if (i == g_Local.iIndex)
 				continue;
@@ -266,14 +246,14 @@ void CWorld::UpdateEntities()
 
 void CWorld::UpdatePlayers()
 {
-	for (int i = 1; i <= g_Engine.GetMaxClients(); i++)
+	for (int i = 1; i <= std::min(g_Engine.GetMaxClients(), MAX_CLIENTS); i++)
 	{
 		if (i == g_Local.iIndex)
 			continue;
 
 		char buff[512 + sizeof(hud_player_info_t)];
 		hud_player_info_t *thePlayerInfo = (hud_player_info_t *)&buff[0];
-		memset(thePlayerInfo, NULL, 512 + sizeof(hud_player_info_t));
+		memset(thePlayerInfo, 0, sizeof(buff));
 		g_Engine.pfnGetPlayerInfo(i, thePlayerInfo);
 		memcpy(&g_PlayerInfoList[i], thePlayerInfo, sizeof(hud_player_info_t));
 
@@ -290,27 +270,14 @@ void CWorld::UpdatePlayers()
 
 		g_Player[i].dwHistory = GetTickCount();
 
-		g_PlayerExtraInfoList[ent->index].szWeaponName = "null";
+		g_PlayerExtraInfoList[i].szWeaponName[0] = '\0';
+        if (ent->curstate.weaponmodel) {
+            const model_s* model = g_Studio.GetModelByIndex(ent->curstate.weaponmodel);
+            const std::string weapon = esp::WeaponName(model ? model->name : nullptr);
+            std::snprintf(g_PlayerExtraInfoList[i].szWeaponName, sizeof(g_PlayerExtraInfoList[i].szWeaponName), "%s", weapon.c_str());
+        }
 
-		if (ent && ent->curstate.weaponmodel)
-		{
-			model_s* mdl = g_Studio.GetModelByIndex(ent->curstate.weaponmodel);
-
-			if (mdl && mdl->name)
-			{
-				char *szWeapon = strstr(mdl->name, "/p_");
-
-				if (szWeapon)
-				{
-					szWeapon = &szWeapon[3];
-					g_Utils.StringReplace(szWeapon, ".mdl", "");
-					g_PlayerExtraInfoList[ent->index].szWeaponName = new char[strlen(mdl->name) + 1];
-					strcpy(g_PlayerExtraInfoList[ent->index].szWeaponName, szWeapon);
-				}
-			}
-		}
-
-		g_Player[i].bAlive = g_Utils.IsPlayerAlive(ent);
+        g_Player[i].bAlive = g_Utils.IsPlayerAlive(ent);
 
 		if (!g_Player[i].bAlive)
 			continue;
@@ -327,7 +294,7 @@ void CWorld::UpdatePlayers()
 		g_Player[i].vVelocity = ent->curstate.origin - ent->prevstate.origin;
 		g_Player[i].flDist = g_Player[i].vOrigin.Distance(g_Local.vOrigin);
 
-		int seq = Cstrike_SequenceInfo[ent->curstate.sequence];
+		int seq = GetSequenceInfo(ent->curstate.sequence);
 
 		if (seq == SEQUENCE_RELOAD) {
 			g_Player[i].iShotsFired = 0;
@@ -345,10 +312,10 @@ void CWorld::UpdateVisibility(int id)
 	bool teammates = false;
 	bool walls = false;
 
-	if (config.aimbot.teammates || config.legit_teammates)
+	if (config.legit_teammates)
 		teammates = true;
 
-	if (((config.aimbot.enabled && config.aimbot.penetration) || (config.legit[g_Local.weapon.m_iWeaponID].trigger && config.legit[g_Local.weapon.m_iWeaponID].trigger_penetration)) && IsCurWeaponGun())
+	if ((config.legit[g_Local.weapon.m_iWeaponID].trigger && config.legit[g_Local.weapon.m_iWeaponID].trigger_penetration) && IsCurWeaponGun())
 		walls = true;
 
 	if (!teammates && g_Player[id].iTeam == g_Local.iTeam)
@@ -358,36 +325,7 @@ void CWorld::UpdateVisibility(int id)
 
 	if (IsCurWeaponGun()) 
 	{
-		if (config.aimbot.enabled)//Rage aimbot
-		{
-			if (config.aimbot.hitbox == 1)//"Head", "Neck", "Chest", "Stomach"
-			{
-				Hitboxes.push_back(11);
-			}
-			else if (config.aimbot.hitbox == 2)
-			{
-				Hitboxes.push_back(10);
-			}
-			else if (config.aimbot.hitbox == 3)
-			{
-				Hitboxes.push_back(7);
-			}
-			else if (config.aimbot.hitbox == 4)
-			{
-				Hitboxes.push_back(0);
-			}
-			else if(config.aimbot.hitbox == 5)//All
-			{
-				for (unsigned int j = 0; j < g_Local.iMaxHitboxes; j++)
-					Hitboxes.push_back(j);
-			}
-			else if (config.aimbot.hitbox == 6)//Vital
-			{
-				for (unsigned int j = 0; j <= 11; j++)
-					Hitboxes.push_back(j);
-			}
-		}
-		else if (config.legit[g_Local.weapon.m_iWeaponID].aim)
+		if (config.legit[g_Local.weapon.m_iWeaponID].aim)
 		{
 			if (config.legit[g_Local.weapon.m_iWeaponID].aim_head)
 				Hitboxes.push_back(11);
@@ -489,57 +427,6 @@ void CWorld::UpdateVisibility(int id)
 			}
 		}
 
-		if (config.aimbot.enabled && config.aimbot.multiPoint > 0 && IsCurWeaponGun())
-		{
-			if (config.aimbot.multiPoint == 1 && hitbox != 11)
-				continue;
-
-			if (config.aimbot.multiPoint == 2 && hitbox > 11)
-				continue;
-
-			for (unsigned int point = 0; point <= 8; ++point)
-			{
-				g_Engine.pEventAPI->EV_SetTraceHull(2);
-
-				if (config.bypass_trace_blockers) 
-					g_Engine.pEventAPI->EV_PlayerTrace(g_Local.vEye, g_PlayerExtraInfoList[id].vHitboxPoints[hitbox][point], PM_WORLD_ONLY, -1, &tr);
-				else 
-					g_Engine.pEventAPI->EV_PlayerTrace(g_Local.vEye, g_PlayerExtraInfoList[id].vHitboxPoints[hitbox][point], PM_GLASS_IGNORE, -1, &tr);
-
-				detect = g_Engine.pEventAPI->EV_IndexFromTrace(&tr);
-
-				if ((config.bypass_trace_blockers && tr.fraction == 1 && !detect) || (!config.bypass_trace_blockers && detect == id))
-				{
-					g_Player[id].bVisible = true;
-					g_Player[id].bBehindTheWall = false;
-					g_PlayerExtraInfoList[id].bHitboxPointsVisible[hitbox][point] = true;
-					g_PlayerExtraInfoList[id].bHitboxPointsBehindTheWall[hitbox][point] = false;
-				}
-				else {
-					g_PlayerExtraInfoList[id].bHitboxPointsVisible[hitbox][point] = false;
-					g_PlayerExtraInfoList[id].bHitboxPointsBehindTheWall[hitbox][point] = false;
-
-					int iOriginalPenetration = CurPenetration();
-
-					if (iOriginalPenetration && walls)
-					{
-						int iDamage = CurDamage();
-						int iBulletType = CurBulletType();
-						float flDistance = CurDistance();
-						float flRangeModifier = CurWallPierce();
-
-						int iCurrentDamage = g_Utils.FireBullets(g_Local.vEye, g_PlayerExtraInfoList[id].vHitboxPoints[hitbox][point], flDistance, iOriginalPenetration, iBulletType, iDamage, flRangeModifier);
-
-						if (iCurrentDamage > 0)
-						{
-							g_Player[id].bVisible = true;
-							g_PlayerExtraInfoList[id].bHitboxPointsVisible[hitbox][point] = true;
-							g_PlayerExtraInfoList[id].bHitboxPointsBehindTheWall[hitbox][point] = true;
-						}
-					}
-				}
-			}
-		}
 	}
 }
 
@@ -550,14 +437,14 @@ void CWorld::ClearLocalPlayer()
 
 void CWorld::ClearPlayers()
 {
-	memset(g_Player, NULL, sizeof(CBasePlayer));
-	memset(g_PlayerInfoList, NULL, sizeof(hud_player_info_t));
-	memset(g_PlayerExtraInfoList, NULL, sizeof(player_extra_info_t));
+	memset(g_Player, NULL, sizeof(g_Player));
+	memset(g_PlayerInfoList, NULL, sizeof(g_PlayerInfoList));
+	memset(g_PlayerExtraInfoList, NULL, sizeof(g_PlayerExtraInfoList));
 }
 
 void CWorld::ClearEntities()
 {
-	memset(g_Entities, NULL, sizeof(CBaseEntity));
+	memset(g_Entities, NULL, sizeof(g_Entities));
 }
 
 void CWorld::ClearMapInfo()

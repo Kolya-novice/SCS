@@ -10,9 +10,14 @@ public:
 	float m_flCurrentFOV;
 
 	bool TriggerKeyStatus;
+
+	// Debug / state of the last trigger evaluation.
+	float m_flTriggerTraceFraction = 1.0f;
+	int m_iTriggerTarget = 0;
 private:
 	void LegitAimbot(struct usercmd_s *cmd);
-	void RageAimbot(struct usercmd_s *cmd);
+
+	DWORD m_dwTriggerStart = 0;
 };
 extern CAimBot g_AimBot;
 

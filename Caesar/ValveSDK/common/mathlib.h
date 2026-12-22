@@ -77,7 +77,26 @@ typedef union DLONG {
 
 extern DLONG	dlong;
 
-#ifdef _WIN32
+#if defined(__GNUC__) && defined(__i386__)
+void __inline set_fpu_cw(void)
+{
+    __asm__ __volatile__("fnstcw %0" : "=m"(old_cw));
+    new_cw = old_cw | 0x0c00;
+    __asm__ __volatile__("fldcw %0" : : "m"(new_cw));
+}
+
+int __inline quick_ftol(float f)
+{
+    int result;
+    __asm__ __volatile__("flds %1\n\tfistpl %0" : "=m"(result) : "m"(f) : "st");
+    return result;
+}
+
+void __inline restore_fpu_cw(void)
+{
+    __asm__ __volatile__("fldcw %0" : : "m"(old_cw));
+}
+#elif defined(_WIN32)
 void __inline set_fpu_cw(void)
 {
 _asm	

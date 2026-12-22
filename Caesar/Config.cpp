@@ -24,18 +24,14 @@ void Config::load()
     in >> config;
 
     hide_from_obs = config["hide_from_obs"].asBool();
-    aimbot.enabled = config["aimbot"]["enabled"].asBool();
-    aimbot.teammates = config["aimbot"]["teammates"].asBool();
-    aimbot.delayShot = config["aimbot"]["delayShot"].asBool();
-    aimbot.targetSelection = config["aimbot"]["targetSelection"].asFloat();
-    aimbot.hitbox = config["aimbot"]["hitbox"].asFloat();
-    aimbot.multiPoint = config["aimbot"]["multiPoint"].asFloat();
-    aimbot.penetration = config["aimbot"]["penetration"].asBool();
-    aimbot.silent = config["aimbot"]["silent"].asBool();
-    aimbot.perfectSilent = config["aimbot"]["perfectSilent"].asBool();
-    aimbot.autoscope = config["aimbot"]["autoscope"].asBool();
     quick_stop = config["quick_stop"].asBool();
     quick_stop_duck = config["quick_stop_duck"].asBool();
+    if (config.isMember("rcs")) {
+        rcs.enabled = config["rcs"]["enabled"].asBool();
+        rcs.strength = config["rcs"]["strength"].asFloat();
+        rcs.speed = config["rcs"]["speed"].asFloat();
+        rcs.only_while_firing = config["rcs"]["only_while_firing"].asBool();
+    }
     fakelag.enabled = config["fakelag"]["enabled"].asBool();
     fakelag.whileShooting = config["fakelag"]["whileShooting"].asBool();
     fakelag.type = config["fakelag"]["type"].asFloat();
@@ -97,6 +93,9 @@ void Config::load()
     esp_hitboxes = config["esp_hitboxes"].asBool();
     esp_sound = config["esp_sound"].asBool();
     esp_health = config["esp_health"].asBool();
+    if (config.isMember("esp_sound_track")) esp_sound_track = config["esp_sound_track"].asBool();
+    if (config.isMember("esp_history_time")) esp_history_time = config["esp_history_time"].asInt();
+    if (config.isMember("uac_safe_angles")) uac_safe_angles = config["uac_safe_angles"].asBool();
     esp_alpha = config["esp_alpha"].asFloat();
     esp_line_of_sight = config["esp_line_of_sight"].asBool();
     esp_line_of_sight_r = config["esp_line_of_sight_r"].asFloat();
@@ -150,15 +149,11 @@ void Config::load()
     norecoil_visual = config["norecoil_visual"].asBool();
     nospread = config["nospread"].asBool();
     nospread_method = config["nospread_method"].asFloat();
-    aa_yaw_while_running = config["aa_yaw_while_running"].asFloat();
-    aa_yaw = config["aa_yaw"].asFloat();
-    aa_yaw_static = config["aa_yaw_static"].asFloat();
-    aa_pitch = config["aa_pitch"].asFloat();
-    aa_edge = config["aa_edge"].asFloat();
     legit_teammates = config["legit_teammates"].asBool();
     trigger_only_zoomed = config["trigger_only_zoomed"].asBool();
     block_attack_after_kill = config["block_attack_after_kill"].asFloat();
     trigger_key = config["trigger_key"].asInt();
+    if (config.isMember("trigger_delay")) trigger_delay = config["trigger_delay"].asFloat();
     menu_legit_global_section = config["menu_legit_global_section"].asFloat();
     menu_legit_sub_section = config["menu_legit_sub_section"].asFloat();
     menu_key = config["menu_key"].asInt();
@@ -214,18 +209,12 @@ void Config::save()
     Json::Value config;
 
     config["hide_from_obs"] = hide_from_obs;
-    config["aimbot"]["enabled"] = aimbot.enabled;
-    config["aimbot"]["teammates"] = aimbot.teammates;
-    config["aimbot"]["delayShot"] = aimbot.delayShot;
-    config["aimbot"]["targetSelection"] = aimbot.targetSelection;
-    config["aimbot"]["hitbox"] = aimbot.hitbox;
-    config["aimbot"]["multiPoint"] = aimbot.multiPoint;
-    config["aimbot"]["penetration"] = aimbot.penetration;
-    config["aimbot"]["silent"] = aimbot.silent;
-    config["aimbot"]["perfectSilent"] = aimbot.perfectSilent;
-    config["aimbot"]["autoscope"] = aimbot.autoscope;
     config["quick_stop"] = quick_stop;
     config["quick_stop_duck"] = quick_stop_duck;
+    config["rcs"]["enabled"] = rcs.enabled;
+    config["rcs"]["strength"] = rcs.strength;
+    config["rcs"]["speed"] = rcs.speed;
+    config["rcs"]["only_while_firing"] = rcs.only_while_firing;
     config["fakelag"]["enabled"] = fakelag.enabled;
     config["fakelag"]["whileShooting"] = fakelag.whileShooting;
     config["fakelag"]["type"] = fakelag.type;
@@ -287,6 +276,9 @@ void Config::save()
     config["esp_hitboxes"] = esp_hitboxes;
     config["esp_sound"] = esp_sound;
     config["esp_health"] = esp_health;
+    config["esp_sound_track"] = esp_sound_track;
+    config["esp_history_time"] = esp_history_time;
+    config["uac_safe_angles"] = uac_safe_angles;
     config["esp_alpha"] = esp_alpha;
     config["esp_line_of_sight"] = esp_line_of_sight;
     config["esp_line_of_sight_r"] = esp_line_of_sight_r;
@@ -340,15 +332,11 @@ void Config::save()
     config["norecoil_visual"] = norecoil_visual;
     config["nospread"] = nospread;
     config["nospread_method"] = nospread_method;
-    config["aa_yaw_while_running"] = aa_yaw_while_running;
-    config["aa_yaw"] = aa_yaw;
-    config["aa_yaw_static"] = aa_yaw_static;
-    config["aa_pitch"] = aa_pitch;
-    config["aa_edge"] = aa_edge;
     config["legit_teammates"] = legit_teammates;
     config["trigger_only_zoomed"] = trigger_only_zoomed;
     config["block_attack_after_kill"] = block_attack_after_kill;
     config["trigger_key"] = trigger_key;
+    config["trigger_delay"] = trigger_delay;
     config["menu_legit_global_section"] = menu_legit_global_section;
     config["menu_legit_sub_section"] = menu_legit_sub_section;
     config["menu_key"] = menu_key;

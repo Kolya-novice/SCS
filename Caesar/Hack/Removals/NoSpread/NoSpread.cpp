@@ -236,7 +236,8 @@ void CNoSpread::GetSpreadOffset(unsigned int seed, int future, float *inangles, 
 
 			TempPitch = ((45 - TempPitch) * 2);
 
-			RotatedPitch.VectorRotate(UnRotatedPitch, QAngle(0, TempPitch, 0));
+            QAngle rotation(0, TempPitch, 0);
+			RotatedPitch.VectorRotate(UnRotatedPitch, rotation);
 
 			if (QAngles[0] < 0)
 			{
@@ -343,7 +344,7 @@ void CNoSpread::CL_CreateMove(usercmd_s *cmd)
 
 	g_Local.vNoSpreadAngle = cmd->viewangles - vAngles;
 
-	if (config.aimbot.enabled && config.nospread && cmd->buttons & IN_ATTACK && CanAttack())
+	if (config.nospread && cmd->buttons & IN_ATTACK && CanAttack())
 	{
 		g_Utils.MakeAngle(false, vAngles, cmd);
 	}
@@ -386,7 +387,7 @@ void CNoSpread::DrawSpread()
 
 void CNoSpread::V_CalcRefdef(struct ref_params_s *pparams)
 {
-	if (config.aimbot.enabled && config.nospread && IsCurWeaponGun() && config.debug)
+	if (config.nospread && IsCurWeaponGun() && config.debug)
 	{
 		pparams->punchangle[0] += g_Local.vNoSpreadAngle[0];
 		pparams->punchangle[1] += g_Local.vNoSpreadAngle[1];

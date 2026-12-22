@@ -72,15 +72,26 @@ namespace vgui
 		virtual void SetEmbeddedPanel( IPanel* pPanel ) = 0;
 		virtual void PushMakeCurrent( IPanel* panel , bool useInsets ) = 0;
 		virtual void PopMakeCurrent( IPanel* panel ) = 0;
+#if defined(__GNUC__)
+        // MSVC places overloaded virtuals in reverse declaration order.
+        virtual void DrawSetColor( Color col ) = 0;
+        virtual void DrawSetColor( int r , int g , int b , int a ) = 0;
+#else
 		virtual void DrawSetColor( int r , int g , int b , int a ) = 0;
 		virtual void DrawSetColor( Color col ) = 0;
+#endif
 		virtual void DrawFilledRect( int x0 , int y0 , int x1 , int y1 ) = 0;
 		virtual void DrawOutlinedRect( int x0 , int y0 , int x1 , int y1 ) = 0;
 		virtual void DrawLine( int x0 , int y0 , int x1 , int y1 ) = 0;
 		virtual void DrawPolyLine( int *px , int *py , int numPoints ) = 0;
 		virtual void DrawSetTextFont( HFont font ) = 0;
+#if defined(__GNUC__)
+        virtual void DrawSetTextColor( Color col ) = 0;
+        virtual void DrawSetTextColor( int r , int g , int b , int a ) = 0;
+#else
 		virtual void DrawSetTextColor( int r , int g , int b , int a ) = 0;
 		virtual void DrawSetTextColor( Color col ) = 0;
+#endif
 		virtual void DrawSetTextPos( int x , int y ) = 0;
 		virtual void DrawGetTextPos( int &x , int &y ) = 0;
 		virtual void DrawPrintText( const wchar_t *text , int textLen ) = 0;

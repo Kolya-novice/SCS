@@ -1,3 +1,7 @@
+#pragma once
+
+#include <cmath>
+
 class QAngle;
 class Vector;
 
@@ -5,30 +9,32 @@ class Vector
 {
 	public:
 
-		Vector::Vector ( void ) : x ( 0.0f ), y ( 0.0f ), z ( 0.0f )
+		Vector ( void ) : x ( 0.0f ), y ( 0.0f ), z ( 0.0f )
 		{
 
 		}
 
-		Vector::Vector ( float X, float Y, float Z )
+		Vector ( float X, float Y, float Z )
 		: x ( X ), y ( Y ), z ( Z )
 		{
 
 		}
 
-		Vector::Vector ( float* p )
+		Vector ( float* p )
 		{
 			*this = p;
 		};
 
-		Vector::Vector ( const Vector& in )
+        explicit Vector(const QAngle& in);
+
+		Vector ( const Vector& in )
 		{
 			x = in.x;
 			y = in.y;
 			z = in.z;
 		};
 
-		Vector::~Vector ()
+		~Vector ()
 		{
 
 		}
@@ -81,12 +87,12 @@ class Vector
 		operator float *()								{ return &x; }
 		operator const float *() const					{ return &x; }
 		
-		inline bool Vector::IsZero ( void ) const
+		inline bool IsZero ( void ) const
 		{
 			return x == 0.0f && y == 0.0f && z == 0.0f;
 		}
 
-		inline bool Vector::IsZero2D ( void )
+		inline bool IsZero2D ( void )
 		{
 			return x == 0.0f && y == 0.0f;
 		}
@@ -205,6 +211,11 @@ class Vector
 			return Length;
 		}
 
+        inline float AngleBetween(Vector&& other)
+        {
+            return AngleBetween(other);
+        }
+
 		inline float AngleBetween ( Vector& other )
 		{
 			other.Normalize();
@@ -250,7 +261,7 @@ class Vector
 
 		inline bool IsValid()
 		{
-			return isfinite ( x ) && isfinite( y ) && isfinite( z );
+			return std::isfinite ( x ) && std::isfinite( y ) && std::isfinite( z );
 		}
 
 	public:

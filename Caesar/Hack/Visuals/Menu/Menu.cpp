@@ -210,7 +210,7 @@ void CMenu::Tabs()
 	static unsigned int indent_x = 10;
 	static unsigned int indent_y = 14;
 
-	if (iCurrentTab == 1)//Rage aimbot
+	if (iCurrentTab == 1)//Aimbot
 	{
 		unsigned int x = MenuX + 100;
 		unsigned int y = MenuY + 30;
@@ -220,41 +220,24 @@ void CMenu::Tabs()
 		unsigned int save[LIMIT_SAVE];
 
 		{//BOX1
-			DrawBox(x, y, 250, 230);//Aimbot
+			DrawBox(x, y, 250, 230);//Recoil control
 			g_pISurface->DrawSetColor(1, 8, 8, 255);
-			g_pISurface->DrawFilledRect(x + 14, y - 1, x + 60, y + 2);
-			g_Drawing.DrawString(MENU, x + 20, y, 220, 220, 220, 255, FONT_LEFT, "Aimbot");
+			g_pISurface->DrawFilledRect(x + 14, y - 1, x + 120, y + 2);
+			g_Drawing.DrawString(MENU, x + 20, y, 220, 220, 220, 255, FONT_LEFT, "Recoil control");
 
-			Checkbox(x + indent_x, y + line_y, config.aimbot.enabled, "Enabled");
+			Checkbox(x + indent_x, y + line_y, config.rcs.enabled, "Enabled");
 			line_y += 30;
 
-			static char *szTargetSelection[] = { "Field of view", "Distance", "Cycle" };
-			save[7] = y + line_y;
-			line_y += 40;
-
-			static char *szTargetHitbox[] = { "Head", "Neck", "Chest", "Stomach", "All hitboxes", "Vital hitboxes" };
-			save[8] = y + line_y;
-			line_y += 40;
-
-			static char *szMultipoint[] = { "Low", "Medium", "High" };
-			save[9] = y + line_y;
+			Slider(x + indent_x, y + line_y, 0, 100, config.rcs.strength, "Strength", true, "%");
 			line_y += 30;
 
-			Checkbox(x + indent_x, y + line_y, config.aimbot.teammates, "Teammates");
+			Slider(x + indent_x, y + line_y, 0, 100, config.rcs.speed, "Speed", true, "%");
+			line_y += 30;
+
+			Checkbox(x + indent_x, y + line_y, config.rcs.only_while_firing, "Only while firing");
 			line_y += 20;
 
-			Checkbox(x + indent_x, y + line_y, config.aimbot.penetration, "Automatic penetration");
-			line_y += 20;
-
-			Checkbox(x + indent_x, y + line_y, config.aimbot.silent, "Silent aim");
-			line_y += 20;
-
-			Checkbox(x + indent_x, y + line_y, config.aimbot.perfectSilent, "Perfect silent aim");
-			line_y += 20;
-
-			ListBox(iListIndex++, x + indent_x, save[9], "Multi-point", config.aimbot.multiPoint, szMultipoint, 3, true);
-			ListBox(iListIndex++, x + indent_x, save[8], "Target hitbox", config.aimbot.hitbox, szTargetHitbox, 6, false);
-			ListBox(iListIndex++, x + indent_x, save[7], "Target selection", config.aimbot.targetSelection, szTargetSelection, 3, false);
+			Checkbox(x + indent_x, y + line_y, config.norecoil, "Remove recoil (full)");
 		}
 
 		{//BOX1.2
@@ -302,9 +285,6 @@ void CMenu::Tabs()
 			g_pISurface->DrawFilledRect(x + 14, y - 1, x + 54, y + 2);
 			g_Drawing.DrawString(MENU, x + 20, y, 220, 220, 220, 255, FONT_LEFT, "Other");
 
-			Checkbox(x + indent_x, y + line_y, config.norecoil, "Remove recoil");
-			line_y += 20;
-
 			Checkbox(x + indent_x, y + line_y, config.nospread, "Remove spread");
 			line_y += 20;
 
@@ -312,60 +292,10 @@ void CMenu::Tabs()
 			line_y += 20;
 
 			Checkbox(x + indent_x, y + line_y, config.quick_stop_duck, "Quick stop + duck");
-			line_y += 20;
-
-			Checkbox(x + indent_x, y + line_y, config.aimbot.autoscope, "Automatic scope");
-			line_y += 20;
-
-			Checkbox(x + indent_x, y + line_y, config.aimbot.delayShot, "Anti-aim resolver");
-			line_y += 20;
-
-			Checkbox(x + indent_x, y + line_y, config.aimbot.delayShot, "Delay shot");
 			line_y += 30;
 
 			char *tmp[] = { "Pitch / Yaw", "Roll" };
 			ListBox(iListIndex++, x + indent_x, y + line_y, "Remove spread method", config.nospread_method, tmp, 2, false);
-		}
-
-		{//BOX3
-			y = y + 220;
-			line_y = 30;
-
-			DrawBox(x, y, 250, 210);//Anti-Aimbot
-
-			g_pISurface->DrawSetColor(1, 8, 8, 255);
-			g_pISurface->DrawFilledRect(x + 14, y - 1, x + 86, y + 2);
-			g_Drawing.DrawString(MENU, x + 20, y, 220, 220, 220, 255, FONT_LEFT, "Anti-Aimbot");
-
-			char *tmp1[] = { "Fakedown", "Down", "Up", "Jitter", "Random" };
-			save[0] = y + line_y;
-			//ListBox(iListIndex++, x + box_indent_x, y + line_y, "Pitch", config.esp_weapon, tmp1, 6, false);
-			line_y += 40;
-
-			char *tmp2[] = { "180", "180 jitter", "Spin", "Jitter", "Sideways", "Random", "Static" };
-			save[1] = y + line_y;
-			//ListBox(iListIndex++, x + box_indent_x, y + line_y, "Yaw", config.esp_weapon, tmp2, 7, false);
-			line_y += 40;
-
-			char *tmp3[] = { "180", "180 jitter", "Spin", "Jitter", "Sideways", "Random", "Static" };
-			save[2] = y + line_y;
-			//ListBox(iListIndex++, x + box_indent_x, y + line_y, "Yaw while running", config.esp_weapon, tmp3, 7, false);
-			line_y += 40;
-
-			char *tmp4[] = { "Standing", "In move", "All", "All + Fake" };
-			save[5] = y + line_y;
-			line_y += 40;
-
-			Slider(x + indent_x, y + line_y, -180, 180, config.aa_yaw_static, "Static yaw");
-			line_y += 20;
-
-			ListBox(iListIndex++, x + indent_x, save[5], "Edge", config.aa_edge, tmp4, 4, true);
-
-			ListBox(iListIndex++, x + indent_x, save[2], "Yaw while running", config.aa_yaw_while_running, tmp3, 7, true);
-
-			ListBox(iListIndex++, x + indent_x, save[1], "Yaw", config.aa_yaw, tmp2, 7, true);
-
-			ListBox(iListIndex++, x + indent_x, save[0], "Pitch", config.aa_pitch, tmp1, 5, true);
 		}
 	}
 	else if (iCurrentTab == 2)//Legit
@@ -474,7 +404,7 @@ void CMenu::Tabs()
 				Slider(x + box_indent_x, y + line_y, 0, 1000, config.legit[weapon_id].aim_reaction_time, "Reaction time", true, "ms");
 				line_y += 30;
 
-				Slider(x + box_indent_x, y + line_y, 0, 180, config.legit[weapon_id].aim_fov, "Maximum FOV", false, "°", true);
+				Slider(x + box_indent_x, y + line_y, 0, 180, config.legit[weapon_id].aim_fov, "Maximum FOV", false, "В°", true);
 				line_y += 30;
 
 				Slider(x + box_indent_x, y + line_y, 0, 100, config.legit[weapon_id].aim_recoil_compensation_pitch, "Recoil compensation (P/Y)", true, "%");
@@ -504,7 +434,7 @@ void CMenu::Tabs()
 
 			{//BOX3
 
-				DrawBox(x, y, 250, 175);//Triggerbot
+				DrawBox(x, y, 250, 225);//Triggerbot
 
 				g_pISurface->DrawSetColor(1, 8, 8, 255);
 				g_pISurface->DrawFilledRect(x + 14, y - 1, x + 80, y + 2);
@@ -524,20 +454,22 @@ void CMenu::Tabs()
 				line_y += 20;
 
 				Checkbox(x + box_indent_x, y + line_y, config.legit[weapon_id].trigger_stomach, "Stomach");
+				line_y += 20;
+
+				Checkbox(x + box_indent_x, y + line_y, config.trigger_only_zoomed, "Only zoomed");
+				line_y += 30;
+
+				Slider(x + box_indent_x, y + line_y, 0, 500, config.trigger_delay, "Delay", true, "ms");
 				line_y += 30;
 
 				char *tmp[] = { "Recoil", "Recoil / Spread" };
 				save[0] = y + line_y;
-
-				line_y += 30;
-
-				Checkbox(x + box_indent_x, y + line_y, config.trigger_only_zoomed, "Only zoomed");
-				line_y += 20;
+				line_y += 40;
 
 				ListBox(iListIndex++, x + box_indent_x, save[0], "Accuracy boost", config.legit[weapon_id].trigger_accuracy, tmp, 2, true);
 			}
 
-			y = y + 175 + 20;
+			y = y + 225 + 20;
 			line_y = 15;
 
 			{//BOX4
@@ -559,7 +491,7 @@ void CMenu::Tabs()
 				//ListBox(iListIndex++, x + box_indent_x, y + line_y, "Accuracy boost", config.legit[weapon_id].aim_accuracy, tmp, 3, true);
 				line_y += 40;
 
-				Slider(x + box_indent_x, y + line_y, 0, 1, config.legit[weapon_id].aim_psilent, "Perfect silent", false, "°", true);
+				Slider(x + box_indent_x, y + line_y, 0, 1, config.legit[weapon_id].aim_psilent, "Perfect silent", false, "В°", true);
 				line_y += 30;
 
 				Slider(x + box_indent_x, y + line_y, 0, 10, config.legit[weapon_id].aim_recoil_compensation_after_shots_fired, "Recoil compensation after shots fired", true);
@@ -1159,7 +1091,7 @@ void CMenu::Palette(int x, int y, float &r, float &g, float &b)
 	iPaletteIndex++;
 }
 
-void CMenu::ListBox(int index, int x, int y, char *name, float &value, char **text, int size, bool default)
+void CMenu::ListBox(int index, int x, int y, char *name, float &value, char **text, int size, bool useDefault)
 {
 	unsigned int w = 230;
 	unsigned int h = 18;
@@ -1216,7 +1148,7 @@ void CMenu::ListBox(int index, int x, int y, char *name, float &value, char **te
 			}
 		}
 
-		if (m_bDrawDefault && default)
+		if (m_bDrawDefault && useDefault)
 			g_Drawing.DrawString(MENU, x + 4, y + (h / 2), 220, 220, 220, 255, FONT_LEFT, "None");
 	}
 	else
@@ -1245,7 +1177,7 @@ void CMenu::ListBox(int index, int x, int y, char *name, float &value, char **te
 			}
 		}
 
-		if (default)
+		if (useDefault)
 		{
 			if (GetTickCount() - dwTemporaryBlockTimer > 200 && keys[VK_LBUTTON] && !IsDragging && CursorX >= x && CursorX <= x + w && CursorY >= y && CursorY <= y + tmp)
 			{
@@ -1287,7 +1219,7 @@ void CMenu::ListBox(int index, int x, int y, char *name, float &value, char **te
 			}
 		}
 
-		if (default)
+		if (useDefault)
 			g_Drawing.DrawString(MENU, x + 4, y + tmp - (h / 2), 220, 220, 220, 255, FONT_LEFT, "None");
 		else
 			tmp -= h;

@@ -1,3 +1,7 @@
+#pragma once
+
+#include "Vector.h"
+
 class QAngle;
 class Vector;
 
@@ -5,28 +9,30 @@ class QAngle
 {
 	public:
 
-		QAngle::QAngle ( void ) : x ( 0.0f ), y ( 0.0f ), z ( 0.0f )
+		QAngle ( void ) : x ( 0.0f ), y ( 0.0f ), z ( 0.0f )
 		{
 
 		}
 
-		QAngle::QAngle ( float X, float Y, float Z )
+		QAngle ( float X, float Y, float Z )
 		: x ( X ), y ( Y ), z ( Z )
 		{
 
 		}
 
-		QAngle::QAngle ( float* p )
+		QAngle ( float* p )
 		{
 			*this = p;
 		};
 
-		QAngle::QAngle ( QAngle& in )
+        explicit QAngle(const Vector& in) : x(in.x), y(in.y), z(in.z) {}
+
+		QAngle ( const QAngle& in )
 		{
 			*this = in;
 		};
 
-		QAngle::~QAngle ()
+		~QAngle ()
 		{
 
 		}
@@ -174,13 +180,15 @@ class QAngle
 
 		inline bool IsValid()
 		{
-			return isfinite ( x ) && isfinite( y ) && isfinite( z );
+			return std::isfinite ( x ) && std::isfinite( y ) && std::isfinite( z );
 		}
 
 	public:
 
 		float x, y, z;
 };
+
+inline Vector::Vector(const QAngle& in) : x(in.x), y(in.y), z(in.z) {}
 
 inline QAngle& QAngle::operator= ( const QAngle& in )
 {

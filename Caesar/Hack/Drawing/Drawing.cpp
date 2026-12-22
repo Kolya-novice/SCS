@@ -46,12 +46,12 @@ void CDrawing::DrawCircle(float position[2], float points, float radius, int r, 
 	}
 }
 
-void CDrawing::DrawPlayerBox(int x, int y, int w, int h, int r, int g, int b, int a)
+void CDrawing::DrawPlayerBox(float x, float y, float w, float h, int r, int g, int b, int a)
 {
-	int x0 = x - w;
-	int y0 = y;
-	int x1 = x + w;
-	int y1 = y + h;
+	int x0 = static_cast<int>(std::round(x - w));
+    int y0 = static_cast<int>(std::round(y));
+    int x1 = static_cast<int>(std::round(x + w));
+    int y1 = static_cast<int>(std::round(y + h));
 
 	if (x1 < x0)
 		std::swap(x1, x0);
